@@ -448,6 +448,9 @@ function screenMain(me){
       } else if (code === 6){
         pill = `<span class="pill bad">Check this one</span>`;
         fire = 'It may have booked — check My Events on the Haas site.';
+      } else if (code === 8){
+        pill = `<span class="pill bad">Sign in again</span>`;
+        fire = 'We need to re-read your Haas account details. Sign in again.';
       } else {
         pill = `<span class="pill bad">Something broke</span>`;
         fire = "This didn't work on our end, not because the room was taken.";

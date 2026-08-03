@@ -9,6 +9,8 @@
 import { openBrowser } from './session.js';
 import { autoLogin } from './autologin.js';
 import { load, getUser, save, hasMasterKey } from './users.js';
+import { loadConfig } from './api.js';
+import { ROOM_REQUEST_URL } from './session.js';
 
 const idx = process.argv.indexOf('--user');
 const PROFILE = idx !== -1 ? process.argv[idx + 1] : null;
@@ -38,10 +40,43 @@ const page = ctx.pages()[0] ?? (await ctx.newPage());
 
 let ok = false;
 let reason = '';
+let identity = null;
 try {
   const r = await autoLogin(page, { username: person.emsUsername, log: (m) => console.log(`  ${m}`) });
   ok = r.ok;
   reason = r.reason || '';
+
+  // EMS rejects a booking with "Complete all the required fields" unless it
+  // carries the requestor's group, name and email. Those are per-person, so
+  // read them off the signed-in room-request page instead of hardcoding.
+  if (ok) {
+    const cfg = loadConfig();
+    await page
+      .goto(`${ROOM_REQUEST_URL}?data=${cfg.roomRequestToken}`, { waitUntil: 'domcontentloaded' })
+      .catch(() => {});
+    await page.waitForTimeout(2500);
+
+    identity = await page
+      .evaluate(() => {
+        const html = document.documentElement.outerHTML;
+        const num = (k) => {
+          const m = new RegExp(k + '"?\\s*[:=]\\s*"?(\\d{3,})').exec(html);
+          return m ? Number(m[1]) : null;
+        };
+        return {
+          groupId: num('GroupId') ?? num('groupId'),
+          email: (/[\w.+-]+@[\w.-]*berkeley\.edu/.exec(html) || [])[0] || null,
+          name: (/"([A-Z][a-zA-Z'-]+,\s*[A-Z][a-zA-Z'-]+)"/.exec(html) || [])[1] || null,
+        };
+      })
+      .catch(() => null);
+
+    if (identity?.groupId) {
+      console.log(`  Found EMS identity: group ${identity.groupId}, ${identity.name || '?'}`);
+    } else {
+      console.log('  WARNING: could not read the EMS group id — bookings may be rejected.');
+    }
+  }
 } catch (e) {
   reason = e.message;
 } finally {
@@ -55,6 +90,12 @@ if (p2) {
   p2.verified = ok;
   p2.lastVerifiedAt = new Date().toISOString();
   p2.lastVerifyReason = ok ? null : reason.slice(0, 200);
+  // Per-person EMS fields the booking payload requires.
+  if (identity?.groupId) {
+    p2.config = { ...(p2.config || {}), groupId: identity.groupId };
+    if (identity.email) p2.email = identity.email;
+    if (identity.name) p2.contactName = identity.name;
+  }
   save(s2);
 }
 

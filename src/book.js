@@ -174,7 +174,10 @@ async function main() {
         if (person.config) Object.assign(cfg, person.config);
         cfg.defaultEventName = person.eventName || cfg.defaultEventName;
         cfg.defaultPhone = person.phone || cfg.defaultPhone;
-        cfg.contactName = person.displayName || cfg.contactName;
+        // EMS wants its own "Last, First" form and the account's real email —
+        // a display name typed by the member is not interchangeable. Both are
+        // read off the signed-in page during verification.
+        cfg.contactName = person.contactName || person.displayName || cfg.contactName;
         cfg.contactEmail = person.email || cfg.contactEmail;
       }
     }
@@ -189,6 +192,19 @@ async function main() {
   if (!eventName || !phone) {
     log('Event name and contact phone are required by EMS. Pass --event and --phone.');
     process.exit(1);
+  }
+
+  // EMS rejects the save with "Complete all the required fields" if the
+  // requestor's group or email is absent. Catch it here rather than burning
+  // the booking window on a request that cannot succeed.
+  if (!cfg.groupId || !cfg.contactEmail) {
+    log(
+      `Missing EMS account details (group=${cfg.groupId ?? 'none'}, ` +
+        `email=${cfg.contactEmail ?? 'none'}). Sign in again so they can be read ` +
+        `from your EMS account.`
+    );
+    process.exitCode = 8;
+    return;
   }
 
   const target = args.at ? nextOccurrence(args.at) : null;
