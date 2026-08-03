@@ -315,8 +315,14 @@ async function main() {
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean);
 
+    // 20 attempts, not 4. These only run when something already went wrong —
+    // a good response exits on attempt 1 at ~0.5s and none of this costs
+    // anything. When EMS is buckling under the midnight load, more attempts is
+    // strictly better than giving up while the room is still free.
+    const MAX_SEARCH_ATTEMPTS = 20;
+
     let rooms = [];
-    for (let attempt = 1; attempt <= 4; attempt++) {
+    for (let attempt = 1; attempt <= MAX_SEARCH_ATTEMPTS; attempt++) {
       try {
         rooms = extractRooms(await browseRooms(page, cfg, args));
 
@@ -342,13 +348,15 @@ async function main() {
         log(`Search ${attempt} failed: ${e.message.slice(0, 120)}`);
       }
 
-      if (attempt === 4) break;
+      if (attempt === MAX_SEARCH_ATTEMPTS) break;
 
       // Reload the request page; if that shows us signed out, sign back in.
       await page
         .goto(`${ROOM_REQUEST_URL}?data=${cfg.roomRequestToken}`, { waitUntil: 'domcontentloaded' })
         .catch(() => {});
-      await page.waitForTimeout(400 * attempt);
+      // Back off a little, but cap it: 400ms * 20 would be an 8s pause during
+      // the exact seconds the rooms are being taken.
+      await page.waitForTimeout(Math.min(400 * attempt, 1200));
 
       const stillIn = await page
         .evaluate(() => !!document.querySelector('#booking-date, #start-time-input'))
@@ -359,10 +367,13 @@ async function main() {
       //  2. the session predates the release, so it cannot see the newly
       //     opened date at all — a reload is not enough, only a fresh login
       //     picks up the new availability.
-      // Re-auth from the FIRST retry, not the second. At a release boundary a
-      // stale session is the likeliest cause, and spending an extra round trip
-      // on a reload that cannot fix it wastes the seconds that matter most.
-      const staleAcrossRelease = true;
+      // Re-auth is the expensive move (~4s vs ~1s for a reload), so spend it
+      // where it pays: on the first two retries, when a session that predates
+      // the release is the likeliest cause, then only every fourth attempt.
+      // A transient 500 is cured by retrying, not by signing in again — and
+      // re-authenticating twenty times would stretch the run past the point
+      // where the rooms are gone.
+      const staleAcrossRelease = attempt <= 2 || attempt % 4 === 0;
       if ((!stillIn || staleAcrossRelease) && cfg.emsUsername) {
         log(
           !stillIn
@@ -443,7 +454,12 @@ async function main() {
     // save, and EMS then rejects the commit. Walk down the candidate list
     // instead of giving up — losing one room should not cost the booking.
     const candidates = [roomId, ...rooms.filter((r) => r.id !== roomId && r.available).map((r) => r.id)];
-    const maxAttempts = Math.min(candidates.length, args.room ? 3 : 5);
+    // Walk well past the named preferences. Stopping at 3 meant that if both
+    // chosen rooms were taken the run gave up while 20 other rooms sat free —
+    // and a room you did not rank still beats no room at all. Availability is
+    // checked before each commit, so extra candidates cost ~0.3s each and are
+    // skipped instantly when taken.
+    const maxAttempts = Math.min(candidates.length, 8);
 
     let booked = null;
     let skippedAsTaken = 0;
