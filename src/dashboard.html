@@ -432,8 +432,26 @@ function screenMain(me){
       pill = `<span class="pill good">Got it</span>`;
       fire = `${shortName(primary)} is yours${j.result?.reservationId ? ` · #${j.result.reservationId}` : ''}`;
     } else if (j.status === 'failed'){
-      pill = `<span class="pill bad">Missed it</span>`;
-      fire = 'Every room was taken by someone faster.';
+      // Only claim we lost the race when we actually did. Exit 5 means every
+      // candidate was genuinely taken; anything else is our problem, and
+      // saying "someone was faster" would be a lie.
+      const code = j.result?.exitCode;
+      if (code === 5){
+        pill = `<span class="pill bad">Missed it</span>`;
+        fire = 'Every room was taken by someone faster.';
+      } else if (code === 7){
+        pill = `<span class="pill bad">Not booked</span>`;
+        fire = "You already have 2 rooms that day — Haas won't allow a third.";
+      } else if (code === 2){
+        pill = `<span class="pill bad">Sign-in failed</span>`;
+        fire = "Your Haas password didn't work. Sign in again to fix it.";
+      } else if (code === 6){
+        pill = `<span class="pill bad">Check this one</span>`;
+        fire = 'It may have booked — check My Events on the Haas site.';
+      } else {
+        pill = `<span class="pill bad">Something broke</span>`;
+        fire = "This didn't work on our end, not because the room was taken.";
+      }
     } else if (when <= new Date()){
       fire = 'Trying now…';
     }

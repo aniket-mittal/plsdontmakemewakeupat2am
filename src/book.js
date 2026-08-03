@@ -28,7 +28,10 @@ import { resolveRoom, loadRooms, extractRooms } from './rooms.js';
 import { load as loadUsers, getUser, hasMasterKey } from './users.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SHOTS = path.join(ROOT, 'screenshots');
+// Screenshots go on the data volume, not /app — the container runs as an
+// unprivileged user and /app is read-only, so writing here threw EACCES and
+// crashed the whole booking.
+const SHOTS = path.join(process.env.ROOMBOT_DATA || ROOT, 'screenshots');
 
 function parseArgs(argv) {
   const out = { dryRun: false, user: DEFAULT_USER };
@@ -86,11 +89,23 @@ function summaryLinkFrom(saved) {
   return link ? `https://haas.emscloudservice.com/web/${link}` : null;
 }
 
+/**
+ * Save a debug screenshot. Never throws.
+ *
+ * A screenshot is diagnostic, not part of booking a room — but an unhandled
+ * mkdir EACCES here crashed an entire run and the UI reported it as "every
+ * room was taken", which was simply false.
+ */
 async function shot(page, name) {
-  fs.mkdirSync(SHOTS, { recursive: true });
-  const p = path.join(SHOTS, `${Date.now()}-${name}.png`);
-  await page.screenshot({ path: p, fullPage: true }).catch(() => {});
-  return p;
+  try {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    const p = path.join(SHOTS, `${Date.now()}-${name}.png`);
+    await page.screenshot({ path: p, fullPage: true }).catch(() => {});
+    return p;
+  } catch (e) {
+    log(`(could not save screenshot: ${e.code || e.message})`);
+    return null;
+  }
 }
 
 function nextOccurrence(hhmm) {

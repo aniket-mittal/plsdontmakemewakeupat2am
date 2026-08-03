@@ -24,7 +24,10 @@ import { loadRooms } from './rooms.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const SHOTS = path.join(ROOT, 'screenshots');
+// Screenshots go on the data volume, not /app — the container runs as an
+// unprivileged user and /app is read-only, so writing here threw EACCES and
+// crashed the whole booking.
+const SHOTS = path.join(process.env.ROOMBOT_DATA || ROOT, 'screenshots');
 const PORT = Number(process.env.PORT || 5173);
 
 /** In-memory run registry. One active run at a time, by design. */
