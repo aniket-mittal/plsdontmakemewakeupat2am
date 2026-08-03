@@ -79,14 +79,25 @@ export function resolveRoom(input, rooms) {
   throw new Error(`No room matching "${s}". Run \`npm run rooms\` to see the list.`);
 }
 
-/** Load the cached room list, or an empty array if it has not been built. */
+/**
+ * The room catalogue.
+ *
+ * Prefers a freshly fetched list on the data volume, but falls back to the
+ * copy that ships with the app. Without the fallback a deployment with
+ * ROOMBOT_DATA set finds nothing on the volume and shows an empty picker —
+ * which is exactly what happened on the first deploy.
+ */
 export function loadRooms() {
-  if (!fs.existsSync(ROOMS_PATH)) return [];
-  try {
-    return JSON.parse(fs.readFileSync(ROOMS_PATH, 'utf8')).rooms || [];
-  } catch {
-    return [];
+  for (const p of [ROOMS_PATH, path.join(ROOT, 'rooms.json')]) {
+    if (!fs.existsSync(p)) continue;
+    try {
+      const rooms = JSON.parse(fs.readFileSync(p, 'utf8')).rooms;
+      if (rooms?.length) return rooms;
+    } catch {
+      // try the next candidate
+    }
   }
+  return [];
 }
 
 // ---- CLI ----------------------------------------------------------------
