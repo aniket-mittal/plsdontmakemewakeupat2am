@@ -265,6 +265,32 @@ async function main() {
     }
 
     if (target) {
+      // Re-authenticate while we still have time to spare.
+      //
+      // A session opened at 23:58 can keep returning 200 OK with a room list
+      // that simply does not contain the date released at midnight. That looks
+      // like success, so the retry loop below never triggers and the run
+      // reports "room unavailable" against a room that was actually free.
+      // Signing in fresh a few seconds before the tick guarantees the session
+      // is newer than the release. It costs ~4s of the 90s pre-warm and
+      // touches nothing on the fire-time path.
+      const secondsOut = (target - new Date()) / 1000;
+      if (secondsOut > 12 && cfg.emsUsername) {
+        log('Refreshing the session so it is newer than the release...');
+        const fresh = await autoLogin(page, { username: cfg.emsUsername, log });
+        if (fresh.ok) {
+          await page
+            .goto(`${ROOM_REQUEST_URL}?data=${cfg.roomRequestToken}`, {
+              waitUntil: 'domcontentloaded',
+            })
+            .catch(() => {});
+          await page.waitForTimeout(600);
+          log('Session refreshed.');
+        } else {
+          log(`Could not refresh (${fresh.reason}) — continuing with the existing session.`);
+        }
+      }
+
       const lead = ((target - new Date()) / 1000).toFixed(1);
       if (target > new Date()) {
         log(`Pre-warmed. Firing in ${lead}s at ${target.toLocaleTimeString()}.`);
@@ -283,12 +309,35 @@ async function main() {
      * session is fatal only if we give up on it: signing back in costs ~4s
      * and the rooms are usually still there.
      */
+    // Names the member actually asked for, used to spot a stale room list.
+    const wantedNames = String(args.room || '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+
     let rooms = [];
     for (let attempt = 1; attempt <= 4; attempt++) {
       try {
         rooms = extractRooms(await browseRooms(page, cfg, args));
-        if (rooms.length) break;
-        log(`Search ${attempt} returned no rooms — retrying.`);
+
+        // A search can succeed yet return a list built before the release,
+        // simply missing the new date's rooms. That is indistinguishable from
+        // "your room is taken" unless we notice none of the requested rooms
+        // are present at all — a strong hint the session is stale, so it is
+        // worth one more attempt with a fresh login rather than giving up.
+        const anyWanted =
+          !wantedNames.length ||
+          rooms.some((r) => wantedNames.some((w) => r.name.toLowerCase().includes(w)));
+
+        if (rooms.length && anyWanted) break;
+        if (rooms.length && !anyWanted) {
+          log(
+            `Search ${attempt} returned ${rooms.length} rooms but none of the ones ` +
+              `requested — the list may predate the release. Retrying.`
+          );
+        } else {
+          log(`Search ${attempt} returned no rooms — retrying.`);
+        }
       } catch (e) {
         log(`Search ${attempt} failed: ${e.message.slice(0, 120)}`);
       }
@@ -310,9 +359,10 @@ async function main() {
       //  2. the session predates the release, so it cannot see the newly
       //     opened date at all — a reload is not enough, only a fresh login
       //     picks up the new availability.
-      // A pre-warmed session is by definition older than midnight, so on the
-      // second failed search assume it is stale and re-authenticate.
-      const staleAcrossRelease = attempt >= 2;
+      // Re-auth from the FIRST retry, not the second. At a release boundary a
+      // stale session is the likeliest cause, and spending an extra round trip
+      // on a reload that cannot fix it wastes the seconds that matter most.
+      const staleAcrossRelease = true;
       if ((!stillIn || staleAcrossRelease) && cfg.emsUsername) {
         log(
           !stillIn
