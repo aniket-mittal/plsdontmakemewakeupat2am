@@ -1,0 +1,44 @@
+name: Deploy to Fly
+
+# Every push to main goes live. Add a FLY_API_TOKEN secret first:
+#   flyctl tokens create deploy -x 999999h
+#   gh secret set FLY_API_TOKEN --body "<that token>"
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:   # lets you redeploy by hand from the Actions tab
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Never let two deploys overlap: a half-swapped machine at midnight would
+    # miss the booking window entirely.
+    concurrency:
+      group: fly-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      # Refuse to restart the machine around midnight Pacific. A deploy during
+      # the release window kills the pre-warmed browsers mid-race and every
+      # booking queued for that night is lost.
+      - name: Refuse to deploy during the booking window
+        run: |
+          H=$(TZ=America/Los_Angeles date +%H)
+          M=$(TZ=America/Los_Angeles date +%M)
+          if [ "$H" = "23" ] && [ "$M" -ge 45 ]; then
+            echo "::error::It is 23:${M} Pacific — bookings fire at midnight."
+            echo "Deploying now would restart the machine mid-race. Re-run after 00:15 PT."
+            exit 1
+          fi
+          if [ "$H" = "00" ] && [ "$M" -lt 15 ]; then
+            echo "::error::It is 00:${M} Pacific — bookings may be firing right now."
+            echo "Re-run after 00:15 PT."
+            exit 1
+          fi
+          echo "$(TZ=America/Los_Angeles date) — outside the booking window, safe to deploy."
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

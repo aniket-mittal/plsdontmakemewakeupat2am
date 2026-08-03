@@ -363,6 +363,23 @@ fly deploy
 | `/data` volume | Registered people, the queue and browser profiles survive redeploys. |
 | `memory = "2gb"` | ~300MB per Chromium. Use 4GB for 15–20 concurrent people. |
 
+### Auto-deploy on push
+
+Fly does **not** watch GitHub on its own. A push only goes live if something
+tells Fly to deploy. `.github/workflows/deploy.yml` does that — enable it once:
+
+```bash
+flyctl tokens create deploy -x 999999h
+gh secret set FLY_API_TOKEN --body "<the token it printed>"
+```
+
+After that every push to `main` deploys automatically, and you can also trigger
+one by hand from the Actions tab.
+
+**It refuses to deploy between 23:45 and 00:15 Pacific.** A deploy restarts the
+machine, which would kill the pre-warmed browsers mid-race and lose every
+booking queued for that night. Push earlier, or wait until 00:15.
+
 ### Anywhere else (VPS, Raspberry Pi, an old laptop)
 
 ```bash
