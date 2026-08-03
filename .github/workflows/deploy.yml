@@ -17,7 +17,7 @@ jobs:
       group: fly-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Refuse to restart the machine around midnight Pacific. A deploy during
       # the release window kills the pre-warmed browsers mid-race and every
