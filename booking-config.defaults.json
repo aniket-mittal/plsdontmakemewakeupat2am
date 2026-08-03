@@ -1,0 +1,12 @@
+{
+  "templateId": 16,
+  "roomRequestToken": "ity3Dem%2byxxGFZTQvNr975yGo3XuyzXk",
+  "timeZoneId": 69,
+  "timeZoneName": "Mountain Time",
+  "gmtOffsetHours": 7,
+  "eventTypeId": 13,
+  "eventTypeName": "Study Session",
+  "setupTypeId": 4,
+  "setupTypeName": "Conference Style",
+  "_comment": "Haas-wide EMS constants, safe to share. Personal fields (name, email, phone, groupId, emsUsername) are stored per user in users.json, never here. Re-run `npm run learn` if Haas changes the EMS template."
+}

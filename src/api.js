@@ -39,13 +39,25 @@ export function emsEndOfDay(dateStr) {
 
 /** Load the saved config captured from your recorded booking. */
 export function loadConfig() {
-  if (!fs.existsSync(CONFIG_PATH)) {
+  // A fresh deploy has no booking-config.json — it is gitignored because it
+  // carries personal fields. The Haas-wide constants it also needs (template,
+  // room-request token, timezone, event/setup types) ship as defaults so the
+  // bot works out of the box; per-person details come from users.json.
+  const defaults = path.join(ROOT, 'booking-config.defaults.json');
+
+  let cfg = {};
+  if (fs.existsSync(defaults)) cfg = JSON.parse(fs.readFileSync(defaults, 'utf8'));
+  if (fs.existsSync(CONFIG_PATH)) {
+    Object.assign(cfg, JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')));
+  }
+
+  if (!cfg.templateId) {
     throw new Error(
-      `Missing ${path.basename(CONFIG_PATH)}. Run \`npm run learn\` first to build it ` +
-        `from recording.json.`
+      `No EMS config found. Expected ${path.basename(defaults)} to ship with the app, ` +
+        `or run \`npm run learn\` to rebuild it from a recording.`
     );
   }
-  return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+  return cfg;
 }
 
 /**

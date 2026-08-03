@@ -10,10 +10,17 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY src ./src
+COPY booking-config.defaults.json rooms.json ./
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
 
 # Booking state lives here. Mount a volume so registered people, the queue and
 # their browser profiles survive a redeploy — otherwise everyone re-registers.
-RUN mkdir -p /data/profiles /data/screenshots
+#
+# A mounted volume replaces this directory and arrives owned by root, so the
+# entrypoint fixes ownership at runtime; doing it at build time would be
+# overwritten by the mount.
+RUN mkdir -p /data && chown pwuser:pwuser /data
 ENV ROOMBOT_DATA=/data
 
 # Timezone matters: rooms open at 00:00 PACIFIC. A UTC container would fire
@@ -24,7 +31,7 @@ ENV HOST=0.0.0.0
 ENV PORT=5173
 EXPOSE 5173
 
-# Not root — this browses the web with other people's credentials.
-USER pwuser
-
+# Starts as root only to chown the mounted volume, then drops to pwuser.
+# See entrypoint.sh — this must not keep running as root.
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["node", "src/server.js"]
