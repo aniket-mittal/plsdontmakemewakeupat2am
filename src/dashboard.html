@@ -2,602 +2,603 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Room Bot — Booking Queue</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Book a Haas study room</title>
 <style>
-  :root {
-    --bg:#0f1620; --panel:#16202c; --panel-2:#1c2836; --line:#253243;
-    --ink:#e6edf5; --ink-dim:#8da2b8; --ink-faint:#5b708a;
-    --accent:#f59e0b; --live:#4ade80; --warn:#fbbf24; --fail:#f87171; --run:#38bdf8;
-    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,monospace;
+  :root{
+    --bg:#f6f7f9; --card:#fff; --line:#e3e7ed; --ink:#111826; --dim:#5b6779; --faint:#8b97a8;
+    --accent:#1d4ed8; --accent-ink:#fff; --good:#047857; --good-bg:#ecfdf5;
+    --warn:#b45309; --warn-bg:#fffbeb; --bad:#b91c1c; --bad-bg:#fef2f2;
+    --r:16px; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.1);
     --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
   }
-  @media (prefers-color-scheme:light){
-    :root{--bg:#eef2f7;--panel:#fff;--panel-2:#f5f8fb;--line:#d6e0ec;
-      --ink:#16202c;--ink-dim:#4c6076;--ink-faint:#7d92a8;
-      --live:#15803d;--warn:#a16207;--fail:#b91c1c;--run:#0369a1;}
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0e1116;--card:#171b22;--line:#262c36;--ink:#e9edf3;--dim:#9aa6b6;--faint:#6b7787;
+      --accent:#3b82f6;--good:#34d399;--good-bg:#052e22;--warn:#fbbf24;--warn-bg:#2a1f05;
+      --bad:#f87171;--bad-bg:#2b1113;--shadow:0 1px 3px rgba(0,0,0,.4)}
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;line-height:1.5}
-  .wrap{max-width:1320px;margin:0 auto;padding:22px 20px 60px}
-  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-  h1{font-size:19px;font-weight:650;margin:0;letter-spacing:-.01em}
-  .sub{color:var(--ink-faint);font-size:13px}
-  .grow{flex:1}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);
+    /* 16px minimum stops iOS zooming the page when a field is focused. */
+    font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:520px;margin:0 auto;padding:20px 16px calc(96px + env(safe-area-inset-bottom))}
 
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .card>h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-dim);
-    margin:0;padding:11px 15px;border-bottom:1px solid var(--line);background:var(--panel-2);font-weight:600}
-  .body{padding:15px;display:flex;flex-direction:column;gap:13px}
+  h1{font-size:22px;font-weight:680;margin:0 0 6px;letter-spacing:-.02em}
+  .lede{color:var(--dim);font-size:15px;margin:0 0 20px}
 
-  .grid{display:grid;grid-template-columns:370px 1fr;gap:15px;align-items:start}
-  @media (max-width:980px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    padding:16px;box-shadow:var(--shadow)}
+  .card + .card{margin-top:12px}
 
-  /* Phones: people will register and queue from their phone at 11:55pm. */
-  @media (max-width:640px){
-    .wrap{padding:14px 12px 40px}
-    .row{grid-template-columns:1fr}
-    .session{flex-wrap:wrap}
-    .session .grow{flex-basis:100%;height:0}
-    header{gap:8px}
-    h1{font-size:17px}
-    /* Tables become stacked cards — a 6-column grid is unreadable at 375px. */
-    #queueTable thead{display:none}
-    #queueTable tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;
-      padding:10px 0;border-bottom:1px solid var(--line)}
-    #queueTable td{border:none;padding:2px 10px}
-    #queueTable td:nth-child(1){grid-column:1/-1}
-    #peopleTable thead{display:none}
-    #peopleTable tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;
-      padding:10px 0;border-bottom:1px solid var(--line)}
-    #peopleTable td{border:none;padding:2px 10px}
-    #peopleTable td:nth-child(1){grid-column:1/-1;font-weight:600}
-    .log{height:200px}
-    .countdown{font-size:22px}
-    button{padding:10px 14px}   /* thumb-sized targets */
+  label{display:block;font-size:14px;font-weight:600;margin-bottom:5px}
+  .help{font-size:13px;color:var(--faint);margin:-2px 0 8px}
+  input,select{width:100%;padding:12px;font:inherit;background:var(--bg);color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;min-height:48px}
+  input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .field + .field{margin-top:14px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  button{font:inherit;font-weight:620;border-radius:10px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);cursor:pointer;min-height:48px;padding:0 16px}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button.full{width:100%}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  button.link{border:0;background:none;color:var(--accent);min-height:auto;padding:4px;font-weight:600}
+  button.ghost{background:none;border:0;color:var(--dim);font-weight:500;min-height:auto;padding:6px}
+
+  .err{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px 12px;
+    font-size:14px;margin-top:12px}
+  .note{background:var(--bg);border-left:3px solid var(--accent);border-radius:8px;
+    padding:10px 12px;font-size:14px;color:var(--dim);margin-top:10px}
+  .note.warnish{border-left-color:var(--warn);background:var(--warn-bg);color:var(--warn)}
+
+  /* Identity strip */
+  .me{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim);
+    margin:0 2px 14px;min-width:0}
+  .me .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+
+  /* Booking cards */
+  .b-when{font-size:16px;font-weight:660;letter-spacing:-.01em}
+  .b-room{font-size:14px;margin-top:3px}
+  .b-backup{font-size:13px;color:var(--faint);margin-top:2px}
+  .b-fire{font-size:13px;color:var(--dim);margin-top:8px}
+  .b-foot{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .pill{font-size:12px;font-weight:650;padding:3px 9px;border-radius:99px;background:var(--bg);color:var(--dim)}
+  .pill.good{background:var(--good-bg);color:var(--good)}
+  .pill.bad{background:var(--bad-bg);color:var(--bad)}
+  .pill.live{background:#eff6ff;color:var(--accent)}
+  @media (prefers-color-scheme:dark){.pill.live{background:#0c1c34}}
+
+  .empty{text-align:center;padding:34px 18px;color:var(--dim)}
+  .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:5px}
+
+  /* Sticky primary action */
+  .sticky{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top,var(--bg) 70%,transparent);z-index:20}
+  .sticky .inner{max-width:520px;margin:0 auto}
+
+  /* Bottom sheets */
+  .veil{position:fixed;inset:0;background:rgba(8,12,20,.45);z-index:30;opacity:0;
+    pointer-events:none;transition:opacity .2s}
+  .veil.open{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--card);
+    border-radius:20px 20px 0 0;max-height:90vh;display:flex;flex-direction:column;
+    transform:translateY(100%);transition:transform .24s cubic-bezier(.32,.72,0,1)}
+  .sheet.open{transform:translateY(0)}
+  .grab{width:38px;height:4px;border-radius:99px;background:var(--line);margin:10px auto 4px;flex:none}
+  .sheet-body{overflow-y:auto;padding:8px 16px 16px;-webkit-overflow-scrolling:touch}
+  .sheet-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex:none}
+  .sheet h2{font-size:18px;margin:2px 0 14px;letter-spacing:-.01em}
+  @media(min-width:560px){
+    .sheet{left:50%;transform:translate(-50%,100%);width:520px;border-radius:20px;bottom:20px}
+    .sheet.open{transform:translate(-50%,0)}
   }
 
-  .session{display:flex;align-items:center;gap:12px;padding:13px 15px}
-  .dot{width:9px;height:9px;border-radius:50%;flex:none}
-  .dot.live{background:var(--live);box-shadow:0 0 0 3px color-mix(in srgb,var(--live) 22%,transparent)}
-  .dot.warn{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 22%,transparent)}
-  .dot.fail{background:var(--fail);box-shadow:0 0 0 3px color-mix(in srgb,var(--fail) 22%,transparent)}
+  /* Room picker rows */
+  .search{position:sticky;top:0;background:var(--card);padding-bottom:10px;z-index:1}
+  .rgroup{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--faint);margin:14px 0 6px}
+  .rrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;
+    border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px;min-height:52px}
+  .rrow.sel{border-color:var(--accent);background:#eff6ff}
+  @media (prefers-color-scheme:dark){.rrow.sel{background:#0c1c34}}
+  .rrow .nm{font-weight:600;font-size:15px}
+  .rrow .mt{font-size:13px;color:var(--faint)}
 
-  label{display:block;font-size:12px;color:var(--ink-dim);margin-bottom:4px;font-weight:500}
-  input,select,textarea{width:100%;padding:8px 10px;background:var(--panel-2);color:var(--ink);
-    border:1px solid var(--line);border-radius:7px;font:inherit;font-variant-numeric:tabular-nums}
-  input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-  .row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-  .check{display:flex;align-items:center;gap:8px;color:var(--ink-dim);font-size:13px}
-  .check input{width:auto;accent-color:var(--accent)}
+  /* Chosen room + backup chips */
+  .chosen{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);
+    border-radius:10px;background:var(--bg);min-height:52px}
+  .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;
+    border-radius:99px;background:var(--bg);border:1px solid var(--line);margin:0 6px 6px 0}
+  .chip button{min-height:auto;padding:0 2px;border:0;background:none;color:var(--faint);font-size:15px}
 
-  button{font:inherit;font-weight:600;padding:8px 13px;border-radius:7px;border:1px solid var(--line);
-    background:var(--panel-2);color:var(--ink);cursor:pointer}
-  button:hover:not(:disabled){border-color:var(--ink-faint)}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#1a1204}
-  button.sm{padding:4px 9px;font-size:12px;font-weight:500}
-  button.danger{color:var(--fail)}
-  .btns{display:flex;gap:8px;flex-wrap:wrap}
-
-  .hint{font-size:12px;color:var(--ink-faint);margin-top:-5px}
-  .explain{font-size:12.5px;padding:8px 10px;border-radius:7px;background:var(--panel-2);
-    border-left:2px solid var(--run);color:var(--ink-dim)}
-  .explain.warnbox{border-left-color:var(--warn)}
-  .explain.failbox{border-left-color:var(--fail);color:var(--fail)}
-
-  .cap{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:7px 10px;border-radius:7px}
-  .cap.ok{background:color-mix(in srgb,var(--live) 12%,transparent);color:var(--live)}
-  .cap.near{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
-  .cap.full{background:color-mix(in srgb,var(--fail) 14%,transparent);color:var(--fail)}
-
-  .countdown{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:26px;
-    font-weight:600;color:var(--accent);letter-spacing:-.02em;line-height:1.1}
-  .countdown.idle{color:var(--ink-faint);font-size:14px;font-weight:400}
-  .cd-label{font-size:11px;color:var(--ink-dim);text-transform:uppercase;letter-spacing:.07em}
-
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;
-    color:var(--ink-faint);padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600}
-  td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-  tr:last-child td{border-bottom:none}
-  .tzwrap{overflow-x:auto}
-
-  .pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;
-    font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
-  .pill.queued{background:var(--panel-2);color:var(--ink-dim)}
-  .pill.running{background:color-mix(in srgb,var(--run) 18%,transparent);color:var(--run)}
-  .pill.booked{background:color-mix(in srgb,var(--live) 18%,transparent);color:var(--live)}
-  .pill.failed{background:color-mix(in srgb,var(--fail) 18%,transparent);color:var(--fail)}
-  .pill.skipped,.pill.cancelled{background:var(--panel-2);color:var(--ink-faint)}
-
-  .chips{display:flex;gap:4px;flex-wrap:wrap}
-  .chip{font-size:11px;padding:2px 7px;border-radius:5px;background:var(--panel-2);
-    border:1px solid var(--line);color:var(--ink-dim);font-family:var(--mono)}
-  .chip.first{border-color:var(--accent);color:var(--accent)}
-
-  .log{font-family:var(--mono);font-size:12px;line-height:1.6;background:#0b1119;color:#c3d4e6;
-    padding:12px 14px;height:260px;overflow-y:auto;white-space:pre-wrap;word-break:break-word}
-  @media (prefers-color-scheme:light){.log{background:#0f1620}}
-  .log .err{color:var(--fail)} .log .hit{color:var(--live);font-weight:600}
-  .log .fire{color:var(--accent);font-weight:600} .log .empty{color:var(--ink-faint);font-style:italic}
-  .empty-state{padding:26px 16px;text-align:center;color:var(--ink-faint);font-size:13px}
-  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-  a{color:var(--run)}
+  /* Credential check */
+  .verify{text-align:center;padding:26px 10px}
+  .spin{width:26px;height:26px;border:2.5px solid var(--line);border-top-color:var(--accent);
+    border-radius:50%;margin:0 auto 14px;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .vtext{font-size:15px;color:var(--dim);animation:fade .4s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .tick{width:26px;height:26px;margin:0 auto 14px;border-radius:50%;background:var(--good-bg);
+    color:var(--good);display:grid;place-items:center;font-weight:800}
+  @media (prefers-reduced-motion:reduce){
+    .spin{animation:none}.sheet{transition:none}.veil{transition:none}.vtext{animation:none}
+  }
+  .hide{display:none !important}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>Room Bot</h1>
-    <span class="sub">Haas EMS · dates open 00:00 PT, 30 days ahead</span>
-    <span class="grow"></span>
-    <span id="clock" class="sub mono"></span>
-  </header>
+  <div id="app"><div class="verify"><div class="spin"></div></div></div>
+</div>
 
-  <div class="card" style="margin-bottom:15px">
-    <div class="session">
-      <span id="sessDot" class="dot fail"></span>
-      <div>
-        <div id="sessMain" style="font-weight:600">Checking…</div>
-        <div id="sessSub" style="color:var(--ink-dim);font-size:12.5px"></div>
-      </div>
-      <span class="grow"></span>
-      <button id="btnPeople">Manage people</button>
-      <button id="btnTest" class="primary">Test booking</button>
-    </div>
+<div class="sticky hide" id="addBar"><div class="inner">
+  <button class="primary full" id="btnAdd">+ Add a room</button>
+</div></div>
+
+<div class="veil" id="veil"></div>
+
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div class="sheet-body">
+    <h2>Add a room</h2>
+    <div id="sheetBody"></div>
   </div>
-
-  <!-- ── People ─────────────────────────────────────── -->
-  <div class="card" id="peopleCard" style="margin-bottom:15px;display:none">
-    <h2>People</h2>
-    <div class="body">
-      <div id="keyWarn" class="explain failbox" style="display:none">
-        No master key set. Passwords cannot be stored until you start the server with
-        <code>ROOMBOT_MASTER_KEY</code> set — see the README.
-      </div>
-
-      <div class="explain warnbox">
-        Each person's EMS password is encrypted at rest, but whoever runs this server
-        can decrypt them. Tell your members that before they hand one over.
-      </div>
-
-      <div class="row">
-        <div><label for="pName">Name</label><input type="text" id="pName" placeholder="Alice Chen" /></div>
-        <div><label for="pUser">EMS username</label><input type="text" id="pUser" placeholder="alice_chen" /></div>
-      </div>
-      <div class="row">
-        <div><label for="pPass">EMS password</label><input type="password" id="pPass" autocomplete="new-password" /></div>
-        <div><label for="pPhone">Contact phone</label><input type="text" id="pPhone" placeholder="5105551234" /></div>
-      </div>
-      <div>
-        <label for="pEvent">Default event name</label>
-        <input type="text" id="pEvent" placeholder="Club study session" />
-      </div>
-      <div class="btns"><button id="btnAddPerson" class="primary">Add person</button></div>
-
-      <div class="tzwrap">
-        <table id="peopleTable">
-          <thead><tr><th>Person</th><th>EMS user</th><th>Phone</th><th>Credentials</th><th></th></tr></thead>
-          <tbody id="peopleBody"></tbody>
-        </table>
-      </div>
-      <div id="peopleEmpty" class="empty-state">No one registered yet.</div>
-    </div>
+  <div class="sheet-foot">
+    <button class="primary full" id="btnSave">Add to my bookings</button>
+    <button class="ghost full" id="btnCancel" style="margin-top:4px">Cancel</button>
   </div>
+</div>
 
-  <div class="grid">
-    <!-- ── Add to queue ───────────────────────────────── -->
-    <div style="display:flex;flex-direction:column;gap:15px">
-      <div class="card">
-        <h2>Queue a booking</h2>
-        <div class="body">
-          <div>
-            <label for="who">Book as</label>
-            <select id="who"></select>
-            <div class="hint">Each account gets its own 2 bookings per day.</div>
-          </div>
-
-          <div>
-            <label for="date">Date you want the room</label>
-            <input type="date" id="date" />
-            <div id="dateExplain" class="explain" style="margin-top:7px">Pick a date.</div>
-          </div>
-
-          <div class="row">
-            <div><label for="start">Start</label><input type="time" id="start" value="14:00" step="1800" /></div>
-            <div><label for="end">End</label><input type="time" id="end" value="16:00" step="1800" /></div>
-          </div>
-
-          <div>
-            <label for="rooms">Rooms, in order of preference</label>
-            <input type="text" id="rooms" placeholder="N159, N258, S201" />
-            <div class="hint">Tries each in turn. Blank = first available.</div>
-          </div>
-
-          <div class="row">
-            <div><label for="eventName">Event name</label><input type="text" id="eventName" placeholder="venture" /></div>
-            <div><label for="phone">Contact phone</label><input type="text" id="phone" placeholder="5105550123" /></div>
-          </div>
-
-          <div>
-            <label for="fireAt">Fire at</label>
-            <input type="text" id="fireAt" readonly />
-            <div class="hint">Set from the date above. Browser pre-warms 90s early.</div>
-          </div>
-
-          <div id="capBox" class="cap ok">Pick a date to check your daily limit.</div>
-          <label class="check"><input type="checkbox" id="dryRun" /> Dry run — check availability, never book</label>
-
-          <div class="btns">
-            <button id="btnAdd" class="primary">Add to queue</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Next release</h2>
-        <div class="body">
-          <div class="cd-label" id="cdLabel">Nothing queued</div>
-          <div class="countdown idle" id="cd">—</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Queue + activity ───────────────────────────── -->
-    <div style="display:flex;flex-direction:column;gap:15px">
-      <div class="card">
-        <h2>Queue</h2>
-        <div class="tzwrap">
-          <table id="queueTable">
-            <thead><tr>
-              <th>Status</th><th>Room date</th><th>Time</th><th>Rooms</th><th>Fires</th><th></th>
-            </tr></thead>
-            <tbody id="queueBody"></tbody>
-          </table>
-        </div>
-        <div id="queueEmpty" class="empty-state">
-          Nothing queued yet. Add a booking above and it fires automatically when that date opens.
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Live output</h2>
-        <div class="log" id="log"><span class="empty">Idle. Runs stream here.</span></div>
-      </div>
-    </div>
+<div class="sheet" id="picker">
+  <div class="grab"></div>
+  <div class="sheet-body">
+    <div class="search"><input id="roomSearch" placeholder="Search rooms" autocomplete="off" /></div>
+    <div id="roomList"></div>
   </div>
 </div>
 
 <script>
-const $ = (id) => document.getElementById(id);
-const LEAD_DAYS = 30;
-let state = { jobs: [], users: [], run: null, capByDate: {} };
-
+const $ = (s) => document.querySelector(s);
+const LEAD = 30;                    // rooms open this many days ahead
 const pad = (n) => String(n).padStart(2, '0');
-const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
-/** When does EMS release `dateStr`? Midnight, LEAD_DAYS earlier. */
-function windowOpensAt(dateStr) {
+let S = { signedIn:false, jobs:[], rooms:[] };
+let draft = { date:'', start:'14:00', end:'16:00', rooms:[] };
+
+/* ---------- helpers ---------- */
+
+// Rooms for a date are released at midnight, LEAD days earlier.
+function opensAt(dateStr){
   const [y,m,d] = dateStr.split('-').map(Number);
   const t = new Date(y, m-1, d);
-  t.setDate(t.getDate() - LEAD_DAYS);
-  t.setHours(0,0,0,0);
+  t.setDate(t.getDate() - LEAD); t.setHours(0,0,0,0);
   return t;
 }
-
-function refreshDateExplain() {
-  const v = $('date').value;
-  const box = $('dateExplain');
-  if (!v) { box.className='explain'; box.textContent='Pick a date.'; $('fireAt').value=''; return; }
-
-  const opens = windowOpensAt(v);
-  const now = new Date();
-  const nice = opens.toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-
-  if (opens <= now) {
-    box.className = 'explain';
-    box.textContent = `This date is already open — the booking runs as soon as you add it.`;
-    $('fireAt').value = 'immediately';
-  } else {
-    box.className = 'explain';
-    box.textContent = `Opens ${nice} (${LEAD_DAYS} days before). The bot fires then.`;
-    $('fireAt').value = nice;
-  }
-  refreshCap();
-}
-
-function refreshCap() {
-  const v = $('date').value, box = $('capBox');
-  if (!v) { box.className='cap ok'; box.textContent='Pick a date to check the daily limit.'; return; }
-  // The cap is per EMS account, so count only this person's jobs.
-  const who = $('who').value || 'default';
-  const used = (state.jobs || []).filter(j =>
-    j.date === v && (j.user || 'default') === who &&
-    ['queued','running','booked'].includes(j.status)).length;
-  const label = state.people?.find(p => p.profile === who)?.displayName || who;
-
-  if (used >= 2) {
-    box.className='cap full';
-    box.textContent = `${label} has 2 of 2 used for ${v} — EMS will reject a third.`;
-    $('btnAdd').disabled = true;
-  } else {
-    box.className = used === 1 ? 'cap near' : 'cap ok';
-    box.textContent = used === 1
-      ? `${label}: 1 of 2 used for ${v} — this fills their last slot.`
-      : `${label}: 0 of 2 used for ${v}.`;
-    $('btnAdd').disabled = false;
-  }
-}
-
-function renderPeople(people, hasKey) {
-  $('keyWarn').style.display = hasKey ? 'none' : '';
-  const body = $('peopleBody'), empty = $('peopleEmpty');
-  body.innerHTML = '';
-  $('peopleTable').style.display = people.length ? '' : 'none';
-  empty.style.display = people.length ? 'none' : '';
-
-  for (const p of people) {
-    const tr = document.createElement('tr');
-    const cell = (t) => { const d=document.createElement('td'); d.textContent=t; return d; };
-    tr.appendChild(cell(p.displayName || p.emsUsername));
-    const u = cell(p.emsUsername); u.className='mono'; tr.appendChild(u);
-    tr.appendChild(cell(p.phone || '—'));
-
-    const st = document.createElement('td');
-    st.innerHTML = p.verified === true
-      ? '<span class="pill booked">verified</span>'
-      : p.verified === false
-        ? '<span class="pill failed">sign-in failed</span>'
-        : '<span class="pill queued">unchecked</span>';
-    tr.appendChild(st);
-
-    const ac = document.createElement('td'); ac.style.textAlign='right';
-    // The organiser hands each person their own link; it is how they sign in.
-    if (state.me?.admin) {
-      const link = document.createElement('button');
-      link.className='sm'; link.textContent='Copy link';
-      link.onclick = async () => {
-        const r = await (await fetch(`/api/users/${encodeURIComponent(p.emsUsername)}/link`)).json();
-        if (r.error) { alert(r.error); return; }
-        const url = `${location.origin}/me?t=${r.token}`;
-        try { await navigator.clipboard.writeText(url); link.textContent='Copied'; }
-        catch { prompt('Send this to them:', url); }
-        setTimeout(()=>{link.textContent='Copy link';}, 1800);
-      };
-      ac.appendChild(link);
-    }
-    const del = document.createElement('button');
-    del.className='sm danger'; del.textContent='Remove'; del.style.marginLeft='5px';
-    del.onclick = () => {
-      if (!confirm(`Remove ${p.displayName || p.emsUsername} and their stored password?`)) return;
-      fetch(`/api/users/${encodeURIComponent(p.emsUsername)}`,{method:'DELETE'}).then(refresh);
-    };
-    ac.appendChild(del); tr.appendChild(ac);
-    body.appendChild(tr);
-  }
-
-  // Keep the "Book as" picker in sync.
-  const sel = $('who'), prev = sel.value;
-  sel.innerHTML = '';
-  const list = people.length ? people : [{profile:'default', displayName:'Default account'}];
-  for (const p of list) {
-    const o=document.createElement('option');
-    o.value=p.profile; o.textContent=p.displayName || p.emsUsername;
-    sel.appendChild(o);
-  }
-  if (prev && [...sel.options].some(o=>o.value===prev)) sel.value = prev;
-}
-
-function renderSession() {
-  const people = state.people || [];
-  const dot=$('sessDot'), main=$('sessMain'), sub=$('sessSub');
-  const ok = people.filter(p=>p.verified===true).length;
-  const bad = people.filter(p=>p.verified===false).length;
-
-  // Signed in with the club password but not identified: they opened the bare
-  // URL instead of their personal link.
-  if (state.needsIdentity) {
-    dot.className='dot warn';
-    main.textContent='Open your personal link';
-    sub.textContent='Ask the organiser for yours — it identifies which account books.';
-    return;
-  }
-  // A member (not the organiser) sees only their own state.
-  if (state.me && !state.me.admin) {
-    const mine = people[0];
-    dot.className = mine?.verified === false ? 'dot fail' : 'dot live';
-    main.textContent = `Signed in as ${state.me.displayName}`;
-    sub.textContent = mine?.verified === false
-      ? 'Your EMS password did not work — re-add it below.'
-      : 'Your bookings fire automatically when the date opens.';
-    return;
-  }
-  if (!people.length) {
-    dot.className='dot fail'; main.textContent='No one registered';
-    sub.textContent='Add people below — each needs their own EMS username and password.';
-  } else if (bad) {
-    dot.className='dot warn';
-    main.textContent=`${people.length} registered, ${bad} with bad credentials`;
-    sub.textContent='Fix those before the next release, or their bookings will fail.';
-  } else {
-    dot.className='dot live';
-    main.textContent=`${people.length} registered · ${ok} verified`;
-    sub.textContent='Everyone signs in automatically before their booking fires.';
-  }
-}
-
-function fmtFire(job) {
-  const d = new Date(job.fireAt);
-  return d <= new Date() && job.status === 'queued'
-    ? 'now'
-    : d.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-}
-
-function renderQueue(jobs) {
-  const body = $('queueBody'), empty = $('queueEmpty');
-  body.innerHTML = '';
-  $('queueTable').style.display = jobs.length ? '' : 'none';
-  empty.style.display = jobs.length ? 'none' : '';
-
-  for (const j of jobs) {
-    const tr = document.createElement('tr');
-
-    const st = document.createElement('td');
-    st.innerHTML = `<span class="pill ${j.status}">${j.status}</span>`;
-    if (j.result?.reservationId) {
-      const a = document.createElement('div');
-      a.style.cssText = 'font-size:11.5px;margin-top:4px';
-      a.innerHTML = j.result.confirmationLink
-        ? `<a href="${j.result.confirmationLink}" target="_blank" rel="noopener">#${j.result.reservationId}</a>`
-        : `#${j.result.reservationId}`;
-      st.appendChild(a);
-    }
-    tr.appendChild(st);
-
-    const dt = document.createElement('td'); dt.className='mono'; dt.textContent=j.date; tr.appendChild(dt);
-    const tm = document.createElement('td'); tm.className='mono'; tm.textContent=`${j.start}–${j.end}`; tr.appendChild(tm);
-
-    const rm = document.createElement('td');
-    const chips = document.createElement('div'); chips.className='chips';
-    if (!j.rooms?.length) {
-      const c=document.createElement('span'); c.className='chip'; c.textContent='any'; chips.appendChild(c);
-    } else j.rooms.forEach((r,i)=>{
-      const c=document.createElement('span'); c.className='chip'+(i===0?' first':''); c.textContent=r; chips.appendChild(c);
-    });
-    rm.appendChild(chips); tr.appendChild(rm);
-
-    const fa = document.createElement('td'); fa.className='mono'; fa.style.fontSize='12px';
-    fa.textContent = fmtFire(j); tr.appendChild(fa);
-
-    const ac = document.createElement('td'); ac.style.textAlign='right';
-    if (j.status === 'queued') {
-      const now=document.createElement('button'); now.className='sm'; now.textContent='Run now';
-      now.onclick=()=>post(`/api/queue/${j.id}/run-now`,{});
-      const del=document.createElement('button'); del.className='sm danger'; del.textContent='Remove';
-      del.style.marginLeft='5px';
-      del.onclick=()=>fetch(`/api/queue/${j.id}`,{method:'DELETE'}).then(refresh);
-      ac.append(now, del);
-    } else if (j.status !== 'running') {
-      const del=document.createElement('button'); del.className='sm'; del.textContent='Clear';
-      del.onclick=()=>fetch(`/api/queue/${j.id}`,{method:'DELETE'}).then(refresh);
-      ac.appendChild(del);
-    }
-    tr.appendChild(ac);
-    body.appendChild(tr);
-  }
-}
-
-function lineClass(t){
-  if (/ERROR|FAILED|AUTH FAILED|WARNING|STOPPING/.test(t)) return 'err';
-  if (/BOOKED|Signed in|Session live/.test(t)) return 'hit';
-  if (/FIRING|Pre-warmed/.test(t)) return 'fire';
-  return '';
-}
-function appendLine(entry){
-  const log=$('log');
-  if (log.querySelector('.empty')) log.textContent='';
-  const s=document.createElement('span'); s.className=lineClass(entry.line);
-  s.textContent=entry.line+'\n'; log.appendChild(s); log.scrollTop=log.scrollHeight;
-}
-
-setInterval(()=>{
-  $('clock').textContent = new Date().toLocaleTimeString();
-  const next = state.jobs
-    .filter(j=>j.status==='queued' && new Date(j.fireAt)>new Date())
-    .sort((a,b)=>new Date(a.fireAt)-new Date(b.fireAt))[0];
-  const cd=$('cd'), lab=$('cdLabel');
-  if(!next){ cd.className='countdown idle'; cd.textContent='—'; lab.textContent='Nothing queued'; return; }
-  let ms=new Date(next.fireAt)-Date.now();
-  if(ms<=0){ cd.className='countdown'; cd.textContent='GO'; lab.textContent='Firing'; return; }
-  const dd=Math.floor(ms/864e5), h=Math.floor(ms%864e5/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1000);
-  cd.className='countdown';
-  cd.textContent = dd>0 ? `${dd}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
-  lab.textContent = `${next.date} ${next.start} · fires in`;
-},250);
-
-async function post(path, body){
-  const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body||{})});
-  const j=await r.json().catch(()=>({}));
-  if(j.errors) alert(j.errors.join('\n'));
-  else if(j.error) alert(j.error);
-  refresh();
-  return j;
-}
-
-async function refresh(){
-  const [s, u] = await Promise.all([
-    (await fetch('/api/state')).json(),
-    (await fetch('/api/users')).json(),
-  ]);
-  state = { ...s, people: u.users || [], masterKey: u.masterKey, me: u.me, needsIdentity: u.needsIdentity };
-  renderSession();
-  renderPeople(state.people, state.masterKey);
-  renderQueue(s.jobs||[]);
-  refreshCap();
-
-  // Members book only as themselves; hide the picker and the people admin.
-  const member = state.me && !state.me.admin;
-  $('who').parentElement.style.display = member ? 'none' : '';
-  $('btnPeople').style.display = state.me?.admin || !state.people.length ? '' : 'none';
-  if (member) {
-    $('eventName').placeholder = state.me.displayName ? `${state.me.displayName}'s booking` : 'Booking';
-  }
-}
-
-$('date').onchange = refreshDateExplain;
-$('who').onchange = refreshCap;
-$('btnPeople').onclick = ()=>{
-  const c=$('peopleCard');
-  c.style.display = c.style.display==='none' ? '' : 'none';
+const fmtDay = (s) => {
+  const [y,m,d] = s.split('-').map(Number);
+  return new Date(y,m-1,d).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'});
 };
-$('btnTest').onclick = ()=>{ $('log').textContent=''; post('/api/test-run',{user:$('who').value}); };
-
-$('btnAddPerson').onclick = async ()=>{
-  const body={
-    displayName:$('pName').value.trim(),
-    emsUsername:$('pUser').value.trim(),
-    password:$('pPass').value,
-    phone:$('pPhone').value.trim(),
-    eventName:$('pEvent').value.trim(),
-  };
-  if(!body.emsUsername||!body.password){ alert('EMS username and password are required.'); return; }
-  const r=await post('/api/users',body);
-  if(r && !r.errors){
-    // Never leave a password sitting in the DOM.
-    $('pPass').value=''; $('pName').value=''; $('pUser').value='';
-    $('log').textContent='';
-    appendLine({line:`Verifying ${body.emsUsername}…`});
-  }
+const fmtTime = (t) => {
+  const [h,m] = t.split(':').map(Number);
+  return `${((h+11)%12)+1}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`;
 };
+function untilText(when){
+  const ms = when - Date.now();
+  if (ms <= 0) return 'any moment now';
+  const mins = Math.round(ms/60000);
+  if (mins < 60) return `in ${mins} min`;
+  const hrs = Math.round(mins/60);
+  if (hrs < 24) return `in ${hrs} hour${hrs>1?'s':''}`;
+  return `in ${Math.round(hrs/24)} days`;
+}
+// How many of this member's 2 daily slots a date already uses.
+const usedOn = (date) => S.jobs.filter(j =>
+  j.date === date && ['queued','running','booked'].includes(j.status)).length;
 
-$('btnAdd').onclick = async ()=>{
-  const rooms=$('rooms').value.split(',').map(s=>s.trim()).filter(Boolean);
-  await post('/api/queue',{
-    user:$('who').value,
-    date:$('date').value, start:$('start').value, end:$('end').value,
-    rooms, eventName:$('eventName').value.trim(), phone:$('phone').value.trim(),
-    dryRun:$('dryRun').checked,
+const roomMeta = (n) => S.rooms.find(r => r.name === n);
+const shortName = (n) => String(n).split(/[-–]/)[0].trim();
+
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  return r.json().catch(() => ({}));
+}
+
+/* ---------- sign in ---------- */
+
+function screenSignIn(returning, errHtml){
+  const known = localStorage.getItem('roombot_user') || '';
+  const back = returning && known;
+  $('#addBar').classList.add('hide');
+  $('#app').innerHTML = `
+    <h1>Book a Haas study room</h1>
+    <p class="lede">We book it the second it opens, so you don't have to stay up.</p>
+    <div class="card">
+      ${back ? `
+        <p style="margin:0 0 14px;color:var(--dim);font-size:15px">Welcome back.</p>
+        <div class="field">
+          <label for="pw">Password</label>
+          <div class="help">Signed in before as ${known} · <button class="link" id="notMe" type="button">Not you?</button></div>
+          <input type="password" id="pw" autocomplete="current-password" />
+        </div>` : `
+        <div class="field">
+          <label for="user">Username</label>
+          <div class="help">The same login you use to book a room on the Haas site.</div>
+          <input id="user" autocapitalize="none" autocorrect="off" autocomplete="username" />
+        </div>
+        <div class="field">
+          <label for="pw">Password</label>
+          <input type="password" id="pw" autocomplete="current-password" />
+        </div>`}
+      <div id="signErr">${errHtml || ''}</div>
+      <button class="primary full" id="btnSignIn" style="margin-top:16px">Sign in</button>
+    </div>`;
+
+  $('#notMe')?.addEventListener('click', () => {
+    localStorage.removeItem('roombot_user'); screenSignIn(false);
   });
-};
-
-const es=new EventSource('/api/events');
-es.addEventListener('log',e=>appendLine(JSON.parse(e.data)));
-es.addEventListener('status',()=>refresh());
-es.addEventListener('queue',()=>refresh());
-es.addEventListener('users',()=>refresh());
-
-// Default to a date exactly at the release horizon — the common case.
-{
-  const d=new Date(); d.setDate(d.getDate()+LEAD_DAYS);
-  $('date').value=iso(d);
+  $('#btnSignIn').onclick = doSignIn;
+  $('#pw').addEventListener('keydown', e => { if (e.key === 'Enter') doSignIn(); });
+  $('#pw').focus();
 }
-refresh().then(()=>{
-  const c=state.defaults||{};
-  if(c.eventName) $('eventName').placeholder=c.eventName;
-  if(c.phone) $('phone').placeholder=c.phone;
-  refreshDateExplain();
-});
+
+async function doSignIn(){
+  const user = $('#user')?.value.trim() || localStorage.getItem('roombot_user') || '';
+  const pw = $('#pw').value;
+  if (!user || !pw){
+    $('#signErr').innerHTML = `<div class="err">Enter your username and password.</div>`;
+    return;
+  }
+  screenVerifying();
+  const r = await api('/api/signin', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({ emsUsername:user, password:pw }),
+  });
+  if (r.errors){
+    screenSignIn(false, `<div class="err">${r.errors[0]}</div>`);
+    return;
+  }
+  localStorage.setItem('roombot_user', user);
+  pollVerify();
+}
+
+function screenVerifying(){
+  $('#addBar').classList.add('hide');
+  $('#app').innerHTML = `
+    <h1>Book a Haas study room</h1>
+    <p class="lede">We book it the second it opens, so you don't have to stay up.</p>
+    <div class="card"><div class="verify">
+      <div class="spin" id="vspin"></div>
+      <div class="vtext" id="vtext">Opening the booking site…</div>
+    </div></div>`;
+
+  // One line at a time, cross-faded — never a stack of log lines.
+  const lines = ['Opening the booking site…', 'Checking your login…'];
+  let i = 0;
+  clearInterval(window.__v);
+  window.__v = setInterval(() => {
+    i++;
+    const el = $('#vtext');
+    if (el && lines[i]){
+      el.textContent = lines[i];
+      el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    }
+  }, 1400);
+}
+
+// The server verifies in the background, so poll until it settles rather than
+// guessing a timeout.
+async function pollVerify(){
+  for (let i = 0; i < 20; i++){
+    await new Promise(r => setTimeout(r, 700));
+    const me = await api('/api/me');
+    if (!me.signedIn) break;
+
+    if (me.verified === true){
+      clearInterval(window.__v);
+      const sp = $('#vspin'), tx = $('#vtext');
+      if (sp) sp.outerHTML = `<div class="tick">✓</div>`;
+      if (tx) tx.textContent = "You're in.";
+      await new Promise(r => setTimeout(r, 650));
+      return load();
+    }
+    if (me.verified === false){
+      clearInterval(window.__v);
+      return screenSignIn(true,
+        `<div class="err">That username or password didn't work.<br>` +
+        `Try the same one you'd use to book a room yourself.</div>`);
+    }
+  }
+  clearInterval(window.__v);
+  load(); // took unusually long; show whatever we have
+}
+
+/* ---------- one-time details ---------- */
+
+function screenSetup(me){
+  $('#addBar').classList.add('hide');
+  $('#app').innerHTML = `
+    <h1>One thing before we start.</h1>
+    <p class="lede">Haas asks for these on every booking. We'll remember them.</p>
+    <div class="card">
+      <div class="field">
+        <label for="ev">Event name</label>
+        <div class="help">Shows on the room's calendar.</div>
+        <input id="ev" value="${me.eventName || ''}" placeholder="Club study session" />
+      </div>
+      <div class="field">
+        <label for="ph">Phone number</label>
+        <div class="help">Haas requires a contact number.</div>
+        <input id="ph" type="tel" inputmode="tel" value="${me.phone || ''}" placeholder="510 555 0134" />
+      </div>
+      <div id="setupErr"></div>
+      <button class="primary full" id="btnSetup" style="margin-top:16px">Save and continue</button>
+    </div>`;
+
+  $('#btnSetup').onclick = async () => {
+    const eventName = $('#ev').value.trim(), phone = $('#ph').value.trim();
+    if (!eventName || !phone){
+      $('#setupErr').innerHTML = `<div class="err">Both are needed before we can book.</div>`;
+      return;
+    }
+    await api('/api/profile', {
+      method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({ eventName, phone }),
+    });
+    load();
+  };
+}
+
+/* ---------- main ---------- */
+
+function screenMain(me){
+  const jobs = [...S.jobs].sort((a,b) => new Date(a.fireAt) - new Date(b.fireAt));
+  $('#addBar').classList.remove('hide');
+  $('#app').innerHTML = `
+    <h1>Your rooms</h1>
+    <div class="me">
+      <span class="who">Booking as <strong>${me.eventName}</strong> · ${me.phone}</span>
+      <button class="link" id="btnEdit">Edit</button>
+    </div>
+    <div id="list"></div>`;
+
+  $('#btnEdit').onclick = () => screenSetup(me);
+
+  const list = $('#list');
+  if (!jobs.length){
+    list.innerHTML = `<div class="card empty">
+      <strong>No rooms booked yet.</strong>
+      Add one and we'll grab it the moment it opens — even at midnight.
+    </div>`;
+    return;
+  }
+
+  list.innerHTML = jobs.map(j => {
+    const when = new Date(j.fireAt);
+    const primary = j.rooms?.[0] || 'First available room';
+    const backups = (j.rooms || []).slice(1).map(shortName);
+    const meta = roomMeta(j.rooms?.[0]);
+
+    let pill = `<span class="pill">Waiting</span>`;
+    let fire = `Books itself ${when.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}, 12:00 AM PT — ${untilText(when)}`;
+
+    if (j.status === 'running'){
+      pill = `<span class="pill live">Booking now…</span>`;
+      fire = 'Trying right now.';
+    } else if (j.status === 'booked'){
+      pill = `<span class="pill good">Got it</span>`;
+      fire = `${shortName(primary)} is yours${j.result?.reservationId ? ` · #${j.result.reservationId}` : ''}`;
+    } else if (j.status === 'failed'){
+      pill = `<span class="pill bad">Missed it</span>`;
+      fire = 'Every room was taken by someone faster.';
+    } else if (when <= new Date()){
+      fire = 'Trying now…';
+    }
+
+    return `<div class="card">
+      <div class="b-when">${fmtDay(j.date)} · ${fmtTime(j.start)}–${fmtTime(j.end)}</div>
+      <div class="b-room">${shortName(primary)}${meta?.building ? ` · ${meta.building.split(' - ')[0]}` : ''}${meta?.capacity ? ` · seats ${meta.capacity}` : ''}</div>
+      ${backups.length ? `<div class="b-backup">If it's taken, we'll try ${backups.join(', then ')}</div>` : ''}
+      <div class="b-fire">${fire}</div>
+      <div class="b-foot">${pill}<span style="flex:1"></span>
+        ${j.status === 'queued' ? `<button class="ghost" data-rm="${j.id}">Remove</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+
+  list.querySelectorAll('[data-rm]').forEach(b => {
+    b.onclick = async () => {
+      await fetch(`/api/queue/${b.dataset.rm}`, { method:'DELETE' });
+      load();
+    };
+  });
+}
+
+/* ---------- add a room ---------- */
+
+function openSheet(){
+  // Default to the date that opens TONIGHT at midnight — the common case, and
+  // the one the bot exists for. LEAD days out is already open (it was released
+  // this morning), so go one further.
+  const target = new Date();
+  target.setDate(target.getDate() + LEAD + 1);
+  draft = { date: isoOf(target), start:'14:00', end:'16:00', rooms:[] };
+  renderSheet();
+  $('#veil').classList.add('open');
+  $('#sheet').classList.add('open');
+}
+function closeSheet(){
+  $('#veil').classList.remove('open');
+  $('#sheet').classList.remove('open');
+  $('#picker').classList.remove('open');
+}
+
+function timeOptions(sel){
+  let out = '';
+  for (let m = 7*60; m <= 22*60; m += 30){
+    const v = `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+    out += `<option value="${v}"${v === sel ? ' selected' : ''}>${fmtTime(v)}</option>`;
+  }
+  return out;
+}
+
+function renderSheet(){
+  const maxD = new Date(); maxD.setDate(maxD.getDate() + LEAD + 1);
+  const used = usedOn(draft.date);
+  const opens = draft.date ? opensAt(draft.date) : null;
+  const alreadyOpen = opens && opens <= new Date();
+
+  const dateNote = !draft.date ? '' : alreadyOpen
+    ? `<div class="note">This date is already open. We'll try to book it right now.</div>`
+    : `<div class="note">Opens for booking ${opens.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})} at midnight — we'll grab it then.</div>`;
+
+  // The 2-per-day limit is surfaced here, not at midnight when it is too late.
+  const capNote = used >= 2
+    ? `<div class="note warnish">You already have 2 rooms on ${fmtDay(draft.date)}. That's the most one account can hold — pick another day.</div>`
+    : used === 1
+      ? `<div class="note">That'll be your 2nd and last room for ${fmtDay(draft.date)}.</div>`
+      : '';
+
+  const first = draft.rooms[0];
+  $('#sheetBody').innerHTML = `
+    <div class="field">
+      <label for="d">What day do you need the room?</label>
+      <input type="date" id="d" value="${draft.date}" min="${isoOf(new Date())}" max="${isoOf(maxD)}" />
+      ${dateNote}${capNote}
+    </div>
+    <div class="field">
+      <label for="st">What time?</label>
+      <div class="two">
+        <select id="st" aria-label="From">${timeOptions(draft.start)}</select>
+        <select id="en" aria-label="To">${timeOptions(draft.end)}</select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Which room?</label>
+      ${first
+        ? `<div class="chosen"><div style="flex:1">
+             <div style="font-weight:600">${shortName(first)}</div>
+             <div style="font-size:13px;color:var(--faint)">${first}</div>
+           </div><button class="link" id="chg">Change</button></div>`
+        : `<button class="full" id="pick">Pick a room</button>`}
+    </div>
+    ${first ? `<div class="field">
+      <label>If ${shortName(first)} is taken, try…</label>
+      <div class="help">We'll work down this list in order.</div>
+      <div id="chips">${draft.rooms.slice(1).map((r,i) =>
+        `<span class="chip">${shortName(r)}<button data-x="${i+1}" aria-label="Remove">×</button></span>`).join('')}</div>
+      <button class="full" id="addBk" style="margin-top:6px">+ Add a backup</button>
+    </div>` : ''}
+    <div id="sheetErr"></div>`;
+
+  $('#d').onchange = e => { draft.date = e.target.value; renderSheet(); };
+  $('#st').onchange = e => {
+    draft.start = e.target.value;
+    // Keep the end after the start rather than erroring at them later.
+    if (draft.end <= draft.start){
+      const [h,m] = draft.start.split(':').map(Number);
+      draft.end = `${pad(Math.min(h+2, 22))}:${pad(m)}`;
+    }
+    renderSheet();
+  };
+  $('#en').onchange = e => { draft.end = e.target.value; renderSheet(); };
+  $('#pick')?.addEventListener('click', () => openPicker(0));
+  $('#chg')?.addEventListener('click', () => openPicker(0));
+  $('#addBk')?.addEventListener('click', () => openPicker(draft.rooms.length));
+  $('#sheetBody').querySelectorAll('[data-x]').forEach(b => {
+    b.onclick = () => { draft.rooms.splice(Number(b.dataset.x), 1); renderSheet(); };
+  });
+
+  $('#btnSave').disabled = used >= 2;
+}
+
+function openPicker(slot){
+  window.__slot = slot;
+  $('#picker').classList.add('open');
+  $('#roomSearch').value = '';
+  renderRooms('');
+  setTimeout(() => $('#roomSearch').focus(), 250);
+}
+
+function renderRooms(q){
+  const term = q.trim().toLowerCase();
+  const list = S.rooms.filter(r =>
+    !term || r.name.toLowerCase().includes(term) || (r.building || '').toLowerCase().includes(term));
+
+  const groups = {};
+  for (const r of list) (groups[r.building || 'Rooms'] ||= []).push(r);
+
+  $('#roomList').innerHTML = Object.entries(groups).map(([b, rs]) => `
+    <div class="rgroup">${b.split(' - ')[0]}</div>
+    ${rs.map(r => `<button class="rrow${draft.rooms.includes(r.name) ? ' sel' : ''}" data-r="${r.name}">
+      <div style="flex:1">
+        <div class="nm">${shortName(r.name)}</div>
+        <div class="mt">${r.name}${r.capacity ? ` · seats ${r.capacity}` : ''}</div>
+      </div>
+      ${draft.rooms.includes(r.name) ? '<span style="color:var(--accent)">✓</span>' : ''}
+    </button>`).join('')}`).join('')
+    || `<div class="empty">No room matches “${q}”.</div>`;
+
+  $('#roomList').querySelectorAll('[data-r]').forEach(b => {
+    b.onclick = () => {
+      const name = b.dataset.r, slot = window.__slot;
+      // Never let the same room appear twice in the preference list.
+      if (draft.rooms.includes(name) && draft.rooms[slot] !== name){
+        draft.rooms = draft.rooms.filter(r => r !== name);
+      }
+      draft.rooms[slot] = name;
+      draft.rooms = draft.rooms.filter(Boolean);
+      $('#picker').classList.remove('open');
+      renderSheet();
+    };
+  });
+}
+
+async function saveBooking(){
+  if (!draft.date){
+    $('#sheetErr').innerHTML = `<div class="err">Pick a date first.</div>`; return;
+  }
+  if (draft.end <= draft.start){
+    $('#sheetErr').innerHTML = `<div class="err">End time has to be after the start time.</div>`; return;
+  }
+  $('#btnSave').disabled = true;
+  const r = await api('/api/queue', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body: JSON.stringify({ date:draft.date, start:draft.start, end:draft.end, rooms:draft.rooms }),
+  });
+  $('#btnSave').disabled = false;
+  if (r.errors){ $('#sheetErr').innerHTML = `<div class="err">${r.errors[0]}</div>`; return; }
+  closeSheet();
+  load();
+}
+
+/* ---------- boot ---------- */
+
+async function load(){
+  const me = await api('/api/me');
+  if (!me.signedIn){
+    screenSignIn(!!localStorage.getItem('roombot_user'));
+    return;
+  }
+  S.signedIn = true;
+  S.jobs = me.jobs || [];
+  S.rooms = me.rooms || [];
+  if (!me.eventName || !me.phone){ screenSetup(me); return; }
+  screenMain(me);
+}
+
+$('#btnAdd').onclick = openSheet;
+$('#btnCancel').onclick = closeSheet;
+$('#veil').onclick = closeSheet;
+$('#btnSave').onclick = saveBooking;
+$('#roomSearch').addEventListener('input', e => renderRooms(e.target.value));
+
+load();
+// Keep statuses fresh, but never yank the form out from under someone.
+setInterval(() => {
+  if (S.signedIn && !$('#sheet').classList.contains('open')) load();
+}, 20000);
 </script>
 </body>
 </html>

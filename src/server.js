@@ -262,6 +262,54 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  /**
+   * Am I signed in, and did my password check out?
+   *
+   * The page polls this during the ~4s verification so the animation reflects
+   * the real result instead of a guessed timeout.
+   */
+  if (url.pathname === '/api/me') {
+    const store = U.load();
+    const me = whoami(req, url);
+    if (!me) return json(res, 200, { signedIn: false });
+
+    const q = Q.load();
+    const mine = q.jobs.filter((j) => (j.user || 'default') === me.profile);
+    return json(res, 200, {
+      signedIn: true,
+      displayName: me.displayName,
+      emsUsername: me.emsUsername,
+      phone: me.phone || '',
+      eventName: me.eventName || '',
+      // null = still checking, true/false = settled
+      verified: me.verified,
+      verifyReason: me.lastVerifyReason || null,
+      jobs: mine,
+      rooms: loadRooms(),
+    });
+  }
+
+  /**
+   * Update the two details Haas needs on every booking.
+   *
+   * Asked once at sign-up and reused forever, so a member never retypes their
+   * event name and phone on each booking.
+   */
+  if (url.pathname === '/api/profile' && req.method === 'POST') {
+    const store = U.load();
+    const me = whoami(req, url);
+    if (!me) return json(res, 401, { errors: ['Sign in first.'] });
+
+    const body = await readBody(req);
+    const person = U.getUser(store, me.emsUsername);
+    if (body.eventName) person.eventName = String(body.eventName).slice(0, 120);
+    if (body.phone) person.phone = String(body.phone).slice(0, 40);
+    person.updatedAt = new Date().toISOString();
+    U.save(store);
+
+    return json(res, 200, { ok: true, eventName: person.eventName, phone: person.phone });
+  }
+
   // A person's private link. Admin-only: it is the credential itself.
   const linkMatch = /^\/api\/users\/([^/]+)\/link$/.exec(url.pathname);
   if (linkMatch && req.method === 'GET') {
@@ -304,6 +352,52 @@ const server = http.createServer(async (req, res) => {
       location: '/',
     });
     return res.end();
+  }
+
+  /**
+   * Self sign-up / sign-in, in one step.
+   *
+   * A member types their EMS username and password and is immediately that
+   * person — no organiser handing out links, no separate "register" and
+   * "log in" flows. Re-posting the same username updates the stored password,
+   * which is exactly what a returning member on a new phone needs.
+   */
+  if (url.pathname === '/api/signin' && req.method === 'POST') {
+    if (!U.hasMasterKey()) {
+      return json(res, 500, { errors: ['Server is missing its encryption key — tell the organiser.'] });
+    }
+    const body = await readBody(req);
+    if (!body.emsUsername || !body.password) {
+      return json(res, 400, { errors: ['Enter your CalNet username and password.'] });
+    }
+
+    const store = U.load();
+    const existing = U.getUser(store, body.emsUsername);
+    const r = U.upsertUser(store, {
+      ...body,
+      // Keep details they already gave us rather than blanking them.
+      displayName: body.displayName || existing?.displayName || body.emsUsername,
+      phone: body.phone || existing?.phone,
+      eventName: body.eventName || existing?.eventName,
+    });
+    if (!r.ok) return json(res, 400, { errors: r.errors });
+    U.save(store);
+
+    // Verify in the background; the page shows the progress.
+    runScript('verify', ['--user', r.user.profile]);
+
+    // Sign them in for six months so they never do this twice on this device.
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      'set-cookie': `roombot_me=${U.tokenFor(r.user.emsUsername)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=15552000`,
+    });
+    return res.end(
+      JSON.stringify({
+        ok: true,
+        returning: !!existing,
+        user: { emsUsername: r.user.emsUsername, displayName: r.user.displayName, phone: r.user.phone, eventName: r.user.eventName },
+      })
+    );
   }
 
   if (url.pathname === '/api/users' && req.method === 'POST') {
