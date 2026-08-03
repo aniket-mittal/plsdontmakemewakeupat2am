@@ -1,0 +1,172 @@
+/**
+ * Booking queue.
+ *
+ * Rooms for a date open at 00:00 PT roughly 30 days ahead, and several clubs
+ * race for them. A queue lets you line up bookings in advance, each with
+ * backup rooms, and have the runner fire them the instant they open.
+ *
+ * Persisted to queue.json so a scheduled run survives restarts.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA = process.env.ROOMBOT_DATA || ROOT;
+export const QUEUE_PATH = path.join(DATA, 'queue.json');
+
+/** EMS allows this many reservations per user per calendar day. */
+export const MAX_PER_DAY = 2;
+
+export const STATUS = {
+  QUEUED: 'queued',
+  RUNNING: 'running',
+  BOOKED: 'booked',
+  FAILED: 'failed',
+  CANCELLED: 'cancelled',
+  SKIPPED: 'skipped',
+};
+
+function emptyQueue() {
+  return { jobs: [], nextId: 1 };
+}
+
+export function load() {
+  if (!fs.existsSync(QUEUE_PATH)) return emptyQueue();
+  try {
+    const q = JSON.parse(fs.readFileSync(QUEUE_PATH, 'utf8'));
+    return { jobs: q.jobs || [], nextId: q.nextId || 1 };
+  } catch {
+    return emptyQueue();
+  }
+}
+
+export function save(q) {
+  fs.writeFileSync(QUEUE_PATH, JSON.stringify(q, null, 2));
+  return q;
+}
+
+/**
+ * When does the booking window for `bookingDate` open?
+ *
+ * Haas releases a date at 00:00 PT `leadDays` ahead. So a booking for Sept 3
+ * opens at midnight on Aug 4. Returns a Date in local time.
+ */
+export function windowOpensAt(bookingDate, leadDays = 30) {
+  const [y, m, d] = bookingDate.split('-').map(Number);
+  const open = new Date(y, m - 1, d);
+  open.setDate(open.getDate() - leadDays);
+  open.setHours(0, 0, 0, 0);
+  return open;
+}
+
+/**
+ * How many jobs already target the same booking date and would count toward
+ * the EMS 2/day cap. Cancelled and failed jobs do not consume quota.
+ */
+export function countForDate(jobs, bookingDate, { excludeId = null, user = null } = {}) {
+  return jobs.filter(
+    (j) =>
+      j.id !== excludeId &&
+      j.date === bookingDate &&
+      // The cap is PER EMS ACCOUNT. Counting across users would block person B
+      // just because person A queued that date.
+      (user == null || (j.user || 'default') === user) &&
+      [STATUS.QUEUED, STATUS.RUNNING, STATUS.BOOKED].includes(j.status)
+  ).length;
+}
+
+/**
+ * Validate and add a job.
+ *
+ * Enforces the 2/day cap here rather than at fire time: discovering the cap at
+ * 00:00:00 means the slot is already gone, and EMS reports an exhausted quota
+ * as DaysAvailable:0 — indistinguishable from "every room is taken".
+ */
+export function addJob(q, input) {
+  const errors = [];
+  const required = ['date', 'start', 'end', 'eventName', 'phone'];
+  for (const f of required) {
+    if (!input[f]) errors.push(`${f} is required`);
+  }
+  if (input.date && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    errors.push('date must be YYYY-MM-DD');
+  }
+  if (input.start && input.end && input.start >= input.end) {
+    errors.push('end time must be after start time');
+  }
+
+  const rooms = (Array.isArray(input.rooms) ? input.rooms : String(input.rooms || '').split(','))
+    .map((s) => String(s).trim())
+    .filter(Boolean);
+
+  const user = input.user || 'default';
+  if (!errors.length) {
+    const used = countForDate(q.jobs, input.date, { user });
+    if (used >= MAX_PER_DAY) {
+      errors.push(
+        `${user} already has ${used} booking(s) queued or held for ${input.date}. ` +
+          `EMS allows ${MAX_PER_DAY} per account per day.`
+      );
+    }
+  }
+
+  if (errors.length) return { ok: false, errors };
+
+  // A date exactly leadDays out opened at midnight today, so its window is
+  // already past and the job fires at once. Flag it so the dashboard can say
+  // "runs now" instead of appearing to schedule something.
+  const opensAt = windowOpensAt(input.date, input.leadDays ?? 30);
+  const alreadyOpen = opensAt <= new Date();
+
+  const job = {
+    id: q.nextId++,
+    status: STATUS.QUEUED,
+    alreadyOpen,
+    date: input.date,
+    start: input.start,
+    end: input.end,
+    // Ordered preference; the runner walks these until one commits.
+    rooms,
+    eventName: input.eventName,
+    phone: input.phone,
+    user,
+    // When to fire. Defaults to the moment this date's window opens.
+    fireAt: input.fireAt || windowOpensAt(input.date, input.leadDays ?? 30).toISOString(),
+    dryRun: !!input.dryRun,
+    createdAt: new Date().toISOString(),
+    attempts: [],
+    result: null,
+  };
+
+  q.jobs.push(job);
+  return { ok: true, job };
+}
+
+export function updateJob(q, id, patch) {
+  const job = q.jobs.find((j) => j.id === id);
+  if (!job) return null;
+  Object.assign(job, patch);
+  return job;
+}
+
+export function removeJob(q, id) {
+  const i = q.jobs.findIndex((j) => j.id === id);
+  if (i === -1) return false;
+  q.jobs.splice(i, 1);
+  return true;
+}
+
+/** Jobs that are due to run now (or overdue), oldest fireAt first. */
+export function dueJobs(q, now = new Date()) {
+  return q.jobs
+    .filter((j) => j.status === STATUS.QUEUED && new Date(j.fireAt) <= now)
+    .sort((a, b) => new Date(a.fireAt) - new Date(b.fireAt));
+}
+
+/** The next job that will fire, for a countdown display. */
+export function nextJob(q, now = new Date()) {
+  return q.jobs
+    .filter((j) => j.status === STATUS.QUEUED && new Date(j.fireAt) > now)
+    .sort((a, b) => new Date(a.fireAt) - new Date(b.fireAt))[0] || null;
+}

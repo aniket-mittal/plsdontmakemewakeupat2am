@@ -1,0 +1,28 @@
+{
+  "name": "pls_dont_make_me_wake_up_at_2_am_bot",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "login": "node src/login.js",
+    "book": "node src/book.js",
+    "discover": "node src/discover.js",
+    "dashboard": "node src/server.js",
+    "record": "node src/record.js",
+    "learn": "node src/learn.js",
+    "creds": "node src/creds.js",
+    "rooms": "node src/rooms.js",
+    "swarm": "node src/swarm.js",
+    "verify": "node src/verify.js",
+    "link": "node src/link.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "playwright": "^1.62.1"
+  }
+}

@@ -1,0 +1,18 @@
+node_modules/
+.browser-profile/
+.profiles/
+screenshots/
+.env
+recording.json
+booking-config.json
+last-dry-run.json
+last-swarm.json
+discovered-api.json
+queue.json
+users.json
+.master-key
+logs/
+
+# Local debug scratch
+_*.mjs
+_*.exp

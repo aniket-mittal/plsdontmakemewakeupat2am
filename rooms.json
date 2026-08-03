@@ -1,0 +1,173 @@
+{
+  "fetchedAt": "2026-08-03T16:29:00.000Z",
+  "rooms": [
+    {
+      "id": 341,
+      "name": "N115- Group Study Room",
+      "building": "Chou Hall - (North Academic Building)",
+      "capacity": 7,
+      "available": true
+    },
+    {
+      "id": 342,
+      "name": "N150- Group Study Room",
+      "building": "Chou Hall - (North Academic Building)",
+      "capacity": 8,
+      "available": true
+    },
+    {
+      "id": 326,
+      "name": "N155- Group Study Room",
+      "building": "Chou Hall - (North Academic Building)",
+      "capacity": 10,
+      "available": true
+    },
+    {
+      "id": 343,
+      "name": "N158- Group Study Room",
+      "building": "Chou Hall - (North Academic Building)",
+      "capacity": 7,
+      "available": true
+    },
+    {
+      "id": 378,
+      "name": "N159- Group Study Room",
+      "building": "Chou Hall - (North Academic Building)",
+      "capacity": 2,
+      "available": true
+    },
+    {
+      "id": 345,
+      "name": "N255- Group Study Room",
+      "building": "Chou Hall - (North Academic Building)",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 346,
+      "name": "N258- Group Study Room",
+      "building": "Chou Hall - (North Academic Building)",
+      "capacity": 9,
+      "available": true
+    },
+    {
+      "id": 205,
+      "name": "S200A - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 206,
+      "name": "S200B - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 252,
+      "name": "S200C - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 253,
+      "name": "S200D - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 256,
+      "name": "S200G - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 257,
+      "name": "S200H - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 208,
+      "name": "S200J - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 207,
+      "name": "S200K - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 4,
+      "available": true
+    },
+    {
+      "id": 14,
+      "name": "S201- Library Group Study Room",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 15,
+      "name": "S203 - Library Group Study Room",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 156,
+      "name": "S204 - Library Group Study Room",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 16,
+      "name": "S205 - Library Group Study Room",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 157,
+      "name": "S206 - Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 17,
+      "name": "S207 - Library Group Study Room",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 158,
+      "name": "S208 - Open/Cubicle Library Group Study Space",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 18,
+      "name": "S209 - Library Group Study Room",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    },
+    {
+      "id": 248,
+      "name": "S210- Library Group Study Room",
+      "building": "Student Services Building",
+      "capacity": 6,
+      "available": true
+    }
+  ]
+}

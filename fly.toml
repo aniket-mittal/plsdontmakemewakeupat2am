@@ -1,0 +1,44 @@
+# Fly.io deployment.
+#
+#   fly launch --no-deploy          # creates the app
+#   fly volumes create roombot_data --size 3 --region sjc
+#   fly secrets set ROOMBOT_MASTER_KEY='<32-byte base64>' ROOMBOT_PASSWORD='<shared password>'
+#   fly deploy
+#
+# Pick a region near Berkeley (sjc) — every millisecond of network latency is
+# a millisecond later into the midnight race.
+
+app = "haas-room-bot"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "5173"
+  ROOMBOT_DATA = "/data"
+  # Rooms open at 00:00 PACIFIC. A UTC machine fires seven hours early.
+  TZ = "America/Los_Angeles"
+
+# Registered people, the queue, and every browser profile live here.
+# Without this volume a redeploy wipes them and everyone re-registers.
+[[mounts]]
+  source = "roombot_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 5173
+  force_https = true
+  # NEVER auto-stop: the machine must be awake and pre-warmed before midnight.
+  # A cold start at 00:00:00 has already lost the race.
+  auto_stop_machines = false
+  auto_start_machines = false
+  min_machines_running = 1
+
+[[vm]]
+  # ~300MB per Chromium. 2GB comfortably holds a handful of concurrent
+  # sessions; go to 4GB if you are running 15-20 people at once.
+  memory = "2gb"
+  cpu_kind = "shared"
+  cpus = 2

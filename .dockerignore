@@ -1,0 +1,10 @@
+node_modules
+.profiles
+screenshots
+recording.json
+queue.json
+users.json
+.master-key
+.git
+logs
+*.md
