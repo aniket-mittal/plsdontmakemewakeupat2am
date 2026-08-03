@@ -229,15 +229,6 @@ const fmtTime = (t) => {
   const [h,m] = t.split(':').map(Number);
   return `${((h+11)%12)+1}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`;
 };
-function untilText(when){
-  const ms = when - Date.now();
-  if (ms <= 0) return 'any moment now';
-  const mins = Math.round(ms/60000);
-  if (mins < 60) return `in ${mins} min`;
-  const hrs = Math.round(mins/60);
-  if (hrs < 24) return `in ${hrs} hour${hrs>1?'s':''}`;
-  return `in ${Math.round(hrs/24)} days`;
-}
 // How many of this member's 2 daily slots a date already uses.
 const usedOn = (date) => S.jobs.filter(j =>
   j.date === date && ['queued','running','booked'].includes(j.status)).length;
@@ -432,7 +423,7 @@ function screenMain(me){
     const meta = roomMeta(j.rooms?.[0]);
 
     let pill = `<span class="pill">Waiting</span>`;
-    let fire = `Books itself ${when.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}, 12:00 AM PT — ${untilText(when)}`;
+    let fire = `Books itself ${when.toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})} at 12:00 AM PT`;
 
     if (j.status === 'running'){
       pill = `<span class="pill live">Booking now…</span>`;
