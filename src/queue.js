@@ -1,8 +1,8 @@
 /**
  * Booking queue.
  *
- * Rooms for a date open at 00:00 PT roughly 30 days ahead, and several clubs
- * race for them. A queue lets you line up bookings in advance, each with
+ * Rooms for a date open at 00:00 PT one month ahead (Sept 5 opens Aug 5), and
+ * several clubs race for them. A queue lets you line up bookings in advance, each with
  * backup rooms, and have the runner fire them the instant they open.
  *
  * Persisted to queue.json so a scheduled run survives restarts.
@@ -49,13 +49,16 @@ export function save(q) {
 /**
  * When does the booking window for `bookingDate` open?
  *
- * Haas releases a date at 00:00 PT `leadDays` ahead. So a booking for Sept 3
- * opens at midnight on Aug 4. Returns a Date in local time.
+ * Haas releases a date at 00:00 PT one month ahead: a booking for Sept 5 opens
+ * at midnight on Aug 5. Returns a Date in local time.
  */
-export function windowOpensAt(bookingDate, leadDays = 30) {
+export function windowOpensAt(bookingDate) {
   const [y, m, d] = bookingDate.split('-').map(Number);
-  const open = new Date(y, m - 1, d);
-  open.setDate(open.getDate() - leadDays);
+  // Same day of the PREVIOUS MONTH, not a fixed 30 days: Sept 5 opens Aug 5.
+  // Subtracting 30 days drifted whenever the previous month was 28, 29 or 31
+  // days long, so a job could fire a day late and lose the room.
+  const daysInPrevMonth = new Date(y, m - 1, 0).getDate();
+  const open = new Date(y, m - 2, Math.min(d, daysInPrevMonth));
   open.setHours(0, 0, 0, 0);
   return open;
 }
@@ -113,10 +116,9 @@ export function addJob(q, input) {
 
   if (errors.length) return { ok: false, errors };
 
-  // A date exactly leadDays out opened at midnight today, so its window is
-  // already past and the job fires at once. Flag it so the dashboard can say
-  // "runs now" instead of appearing to schedule something.
-  const opensAt = windowOpensAt(input.date, input.leadDays ?? 30);
+  // A date whose window has already opened fires immediately. Flag it so the
+  // dashboard can say "runs now" rather than appearing to schedule something.
+  const opensAt = windowOpensAt(input.date);
   const alreadyOpen = opensAt <= new Date();
 
   const job = {
@@ -132,7 +134,7 @@ export function addJob(q, input) {
     phone: input.phone,
     user,
     // When to fire. Defaults to the moment this date's window opens.
-    fireAt: input.fireAt || windowOpensAt(input.date, input.leadDays ?? 30).toISOString(),
+    fireAt: input.fireAt || windowOpensAt(input.date).toISOString(),
     dryRun: !!input.dryRun,
     createdAt: new Date().toISOString(),
     attempts: [],

@@ -196,7 +196,7 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
-const LEAD = 30;                    // rooms open this many days ahead
+// Rooms open one MONTH ahead, not a fixed number of days: Sept 5 opens Aug 5.
 const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
@@ -205,11 +205,20 @@ let draft = { date:'', start:'14:00', end:'16:00', rooms:[] };
 
 /* ---------- helpers ---------- */
 
-// Rooms for a date are released at midnight, LEAD days earlier.
+/**
+ * When a date opens for booking: midnight on the SAME DAY of the previous
+ * month. Sept 5 opens Aug 5.
+ *
+ * Not "30 days earlier" — months differ in length, so that was a day out
+ * whenever the previous month was not exactly 30 days (it put Sept 5 on
+ * Aug 6). Days with no counterpart, like Mar 31 against February, clamp to
+ * the last day of that month rather than silently rolling into March.
+ */
 function opensAt(dateStr){
   const [y,m,d] = dateStr.split('-').map(Number);
-  const t = new Date(y, m-1, d);
-  t.setDate(t.getDate() - LEAD); t.setHours(0,0,0,0);
+  const lastDayPrev = new Date(y, m-1, 0).getDate();   // days in previous month
+  const t = new Date(y, m-2, Math.min(d, lastDayPrev));
+  t.setHours(0,0,0,0);
   return t;
 }
 const fmtDay = (s) => {
@@ -482,10 +491,11 @@ function screenMain(me){
 
 function openSheet(){
   // Default to the date that opens TONIGHT at midnight — the common case, and
-  // the one the bot exists for. LEAD days out is already open (it was released
-  // this morning), so go one further.
-  const target = new Date();
-  target.setDate(target.getDate() + LEAD + 1);
+  // the one the bot exists for. That is tomorrow's day, one month out: today's
+  // equivalent already opened this morning.
+  const t = new Date();
+  t.setDate(t.getDate() + 1);
+  const target = new Date(t.getFullYear(), t.getMonth() + 1, t.getDate());
   draft = { date: isoOf(target), start:'14:00', end:'16:00', rooms:[] };
   renderSheet();
   $('#veil').classList.add('open');
@@ -507,9 +517,9 @@ function timeOptions(sel){
 }
 
 function renderSheet(){
-  // Any future date is legitimate. Dates inside the 30-day window are already
-  // released (book them now); dates beyond it open at midnight, LEAD days out.
-  // Clamping to a single day was a bug — it left exactly one date selectable.
+  // Any future date is legitimate. Dates less than a month out are already
+  // released (book them now); dates beyond that open at midnight on the same
+  // day of the previous month.
   const maxD = new Date(); maxD.setDate(maxD.getDate() + 365);
   const used = usedOn(draft.date);
   const opens = draft.date ? opensAt(draft.date) : null;
