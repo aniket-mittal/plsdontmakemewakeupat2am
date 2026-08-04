@@ -6,7 +6,9 @@
  * Runs right after someone registers. Discovering a typo'd password at 00:00
  * is worthless — this catches it while they are still sitting there.
  */
-import { openBrowser } from './session.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { openBrowser, profileDir, PROFILES_ROOT } from './session.js';
 import { autoLogin } from './autologin.js';
 import { load, getUser, save, hasMasterKey } from './users.js';
 import { loadConfig } from './api.js';
@@ -35,7 +37,23 @@ if (!person) {
 
 console.log(`Verifying EMS sign-in for ${person.displayName} (${person.emsUsername})...`);
 
-const ctx = await openBrowser({ headless: true, user: person.profile });
+/**
+ * Verify in a THROWAWAY profile, never the person's real one.
+ *
+ * autoLogin() short-circuits on an existing session: if the cookie jar already
+ * holds a live EMS session it returns ok without ever submitting the form. Run
+ * against the real profile, that means any password verifies — including a
+ * wrong one — for as long as the old cookie lives. Someone could type a
+ * stranger's username with garbage and be handed their account, and a genuine
+ * typo would sit green until the cookie expired and the booking failed at 00:00.
+ *
+ * An empty profile has no cookie to fall back on, so the login form actually
+ * runs and the stored password is what gets tested.
+ */
+const scratch = path.join(PROFILES_ROOT, `.verify-${person.profile}-${process.pid}`);
+fs.rmSync(scratch, { recursive: true, force: true });
+
+const ctx = await openBrowser({ headless: true, profilePath: scratch });
 const page = ctx.pages()[0] ?? (await ctx.newPage());
 
 let ok = false;
@@ -82,6 +100,22 @@ try {
 } finally {
   await ctx.close().catch(() => {});
 }
+
+// The scratch profile now holds a session proven to belong to this password.
+// Promote it to the real profile on success so the booking run reuses it; on
+// failure discard it and leave the existing profile untouched — a wrong
+// password must never overwrite a working session.
+if (ok) {
+  const real = profileDir(person.profile);
+  try {
+    fs.rmSync(real, { recursive: true, force: true });
+    fs.renameSync(scratch, real);
+  } catch (e) {
+    // Cross-device rename can fail; the profile just re-authenticates later.
+    console.log(`  Could not promote the verified profile: ${e.message}`);
+  }
+}
+fs.rmSync(scratch, { recursive: true, force: true });
 
 // Record the outcome so the dashboard can show a green or red chip per person.
 const s2 = load();

@@ -273,11 +273,42 @@ const server = http.createServer(async (req, res) => {
    */
   if (url.pathname === '/api/me') {
     const store = U.load();
-    const me = whoami(req, url);
-    if (!me) return json(res, 200, { signedIn: false });
+    let me = whoami(req, url);
+
+    // Someone mid-signin holds a pending claim rather than a session. Report
+    // progress while the password is checked, and promote them to a real
+    // session the moment it passes. A failed check ends here: no cookie, so a
+    // wrong password never yields access to the account.
+    let issueCookie = null;
+    if (!me) {
+      const pendingTok =
+        url.searchParams.get('pending') ||
+        /(?:^|;\s*)roombot_pending=([^;]+)/.exec(req.headers.cookie || '')?.[1];
+      const claim = U.userForPendingToken(store, pendingTok);
+      if (!claim) return json(res, 200, { signedIn: false });
+
+      if (claim.verified === true) {
+        me = claim;
+        issueCookie = U.tokenFor(claim.emsUsername);
+      } else {
+        return json(res, 200, {
+          signedIn: false,
+          pending: claim.verified == null,
+          verified: claim.verified === true ? true : claim.verified,
+          verifyReason: claim.lastVerifyReason || null,
+        });
+      }
+    }
 
     const q = Q.load();
     const mine = q.jobs.filter((j) => (j.user || 'default') === me.profile);
+    if (issueCookie) {
+      // Six months, so a verified member never retypes on this device.
+      res.setHeader(
+        'set-cookie',
+        `roombot_me=${issueCookie}; HttpOnly; SameSite=Strict; Path=/; Max-Age=15552000`
+      );
+    }
     return json(res, 200, {
       signedIn: true,
       displayName: me.displayName,
@@ -384,19 +415,32 @@ const server = http.createServer(async (req, res) => {
       eventName: body.eventName || existing?.eventName,
     });
     if (!r.ok) return json(res, 400, { errors: r.errors });
+
+    // Mark the account unproven until this password is actually tested.
+    //
+    // Without this a returning user keeps verified:true from a previous
+    // session, so a wrong password would look accepted until verify.js caught
+    // up — and anyone posting someone else's username would inherit their
+    // green check. Pending (null) is the honest state here.
+    r.user.verified = null;
+    r.user.lastVerifyReason = null;
     U.save(store);
 
-    // Verify in the background; the page shows the progress.
+    // Verify in the background; the page polls /api/me for the real result.
     runScript('verify', ['--user', r.user.profile]);
 
-    // Sign them in for six months so they never do this twice on this device.
-    res.writeHead(200, {
-      'content-type': 'application/json',
-      'set-cookie': `roombot_me=${U.tokenFor(r.user.emsUsername)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=15552000`,
-    });
+    // No session cookie yet. It is issued by /api/me once verification passes,
+    // because the cookie is what grants control of this person's queue and
+    // their 2 bookings/day. Handing it out before the password is checked let
+    // anyone claim any username.
+    res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(
       JSON.stringify({
         ok: true,
+        // Short-lived, signed claim of "I am waiting on THIS username's check".
+        // Not a session: /api/me trades it for a real cookie only after the
+        // password verifies, and it grants nothing on its own.
+        pending: U.pendingTokenFor(r.user.emsUsername),
         returning: !!existing,
         user: { emsUsername: r.user.emsUsername, displayName: r.user.displayName, phone: r.user.phone, eventName: r.user.eventName },
       })

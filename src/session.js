@@ -92,8 +92,11 @@ export function listUsers() {
  * 2am run authenticate without a human tapping a phone. Delete this directory
  * and you are back to doing 2-Step by hand.
  */
-export async function openBrowser({ headless = true, slowMo = 0, user = DEFAULT_USER } = {}) {
-  const dir = profileDir(user);
+export async function openBrowser({ headless = true, slowMo = 0, user = DEFAULT_USER, profilePath = null } = {}) {
+  // profilePath overrides the per-user directory. Verification uses it to get a
+  // guaranteed-empty cookie jar, so a stale session cannot stand in for a
+  // password it never checked.
+  const dir = profilePath || profileDir(user);
   fs.mkdirSync(dir, { recursive: true });
 
   const ctx = await chromium.launchPersistentContext(dir, {

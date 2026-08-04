@@ -296,7 +296,9 @@ async function doSignIn(){
     return;
   }
   localStorage.setItem('roombot_user', user);
-  pollVerify();
+  // Carry the pending claim: there is no session cookie until the password
+  // actually checks out.
+  pollVerify(r.pending);
 }
 
 function screenVerifying(){
@@ -325,11 +327,15 @@ function screenVerifying(){
 
 // The server verifies in the background, so poll until it settles rather than
 // guessing a timeout.
-async function pollVerify(){
+async function pollVerify(pending){
+  const q = pending ? `?pending=${encodeURIComponent(pending)}` : '';
   for (let i = 0; i < 20; i++){
     await new Promise(r => setTimeout(r, 700));
-    const me = await api('/api/me');
-    if (!me.signedIn) break;
+    const me = await api('/api/me' + q);
+    // Not signed in yet is the expected state while the password is checked —
+    // the session cookie only arrives once it passes. Only stop if the server
+    // does not recognise the claim at all.
+    if (!me.signedIn && !me.pending && me.verified !== false) break;
 
     if (me.verified === true){
       clearInterval(window.__v);

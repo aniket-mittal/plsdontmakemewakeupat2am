@@ -119,6 +119,45 @@ export function tokenFor(emsUsername) {
     .slice(0, 32);
 }
 
+/**
+ * A short-lived claim that someone is waiting on a username's password check.
+ *
+ * Deliberately NOT a session token: it proves only "this browser just posted
+ * these credentials", and /api/me exchanges it for a real cookie once — and
+ * only once — verification succeeds. Ten minutes is far longer than the ~5s
+ * check and short enough that a leaked value is worthless.
+ */
+const PENDING_WINDOW_MS = 10 * 60 * 1000;
+
+export function pendingTokenFor(emsUsername, now = Date.now()) {
+  const slot = Math.floor(now / PENDING_WINDOW_MS);
+  const mac = crypto
+    .createHmac('sha256', masterKey())
+    .update(`pending:${emsUsername}:${slot}`)
+    .digest('hex')
+    .slice(0, 32);
+  return `${slot}.${mac}`;
+}
+
+/** The username a pending claim refers to, or null. */
+export function userForPendingToken(store, token, now = Date.now()) {
+  if (!token) return null;
+  const [slotRaw, mac] = String(token).split('.');
+  const slot = Number(slotRaw);
+  if (!Number.isFinite(slot) || !mac) return null;
+  // Accept the current slot and the previous one so a check straddling a
+  // boundary does not spuriously fail.
+  const current = Math.floor(now / PENDING_WINDOW_MS);
+  if (slot !== current && slot !== current - 1) return null;
+
+  const given = Buffer.from(String(token));
+  for (const u of store.users) {
+    const expected = Buffer.from(pendingTokenFor(u.emsUsername, slot * PENDING_WINDOW_MS));
+    if (given.length === expected.length && crypto.timingSafeEqual(given, expected)) return u;
+  }
+  return null;
+}
+
 /** Which person a token belongs to, or null. Constant-time per candidate. */
 export function userForToken(store, token) {
   if (!token) return null;
