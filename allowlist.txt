@@ -1,0 +1,76 @@
+# Who may sign in.
+#
+# One Berkeley address per line. The CalNet username is the part before "@",
+# and members may type either form — both resolve to the same account.
+#
+# Matching is case-insensitive. Blank lines and #-comments are ignored.
+# Edit and redeploy to change membership; no code change needed.
+#
+# Removing someone here stops future sign-ins but does NOT delete their
+# account, their stored password, or anything they already queued.
+
+nicolenikoli@berkeley.edu
+jian.moon@berkeley.edu
+satwikp@berkeley.edu
+madisonkim@berkeley.edu
+neel_kondapalli@berkeley.edu
+Harrison_engel@berkeley.edu
+haley.garrett@berkeley.edu
+rohansontakke@berkeley.edu
+aaron_agarwal@berkeley.edu
+jasmine_wells@berkeley.edu
+Sheina_pribadi@berkeley.edu
+krishi.jaladi@berkeley.edu
+aniket_mittal@berkeley.edu
+rakshith.bellam@berkeley.edu
+bzhou1018@berkeley.edu
+rsengupta@berkeley.edu
+caden_fuchs@berkeley.edu
+kiara_savitri@berkeley.edu
+amogh_janganure@berkeley.edu
+amy_feng@berkeley.edu
+milesjung@berkeley.edu
+derekpeng@berkeley.edu
+mclaren_tsang@berkeley.edu
+Hugo.Ike.g@berkeley.edu
+aaravdugar@berkeley.edu
+andreisigartau@berkeley.edu
+Samhita.konduri@berkeley.edu
+nicoleswang@berkeley.edu
+aryan.agarwal@berkeley.edu
+dorothyma@berkeley.edu
+manaka0802@berkeley.edu
+Adam.Dempsey@berkeley.edu
+amandaleongjt@berkeley.edu
+allison23liu@berkeley.edu
+sarah.peng@berkeley.edu
+Fathimashaikh318@berkeley.edu
+denysechan@berkeley.edu
+liuholly@berkeley.edu
+Chrisyjlee@berkeley.edu
+jacksonjiang@berkeley.edu
+lucyywang@berkeley.edu
+charliekeagle@berkeley.edu
+elee27@berkeley.edu
+chaeyoon2003@berkeley.edu
+rmdli003@berkeley.edu
+sasvath.r@berkeley.edu
+emilyhsi@berkeley.edu
+shrinandan@berkeley.edu
+deenasun@berkeley.edu
+blakebehmer@berkeley.edu
+victorxiao@berkeley.edu
+jeffreygong@berkeley.edu
+arainh@berkeley.edu
+mariaxu1019@berkeley.edu
+veerdoshi@berkeley.edu
+ashokrd@berkeley.edu
+akshatparikh5@berkeley.edu
+mohul_shukla@berkeley.edu
+katenixon@berkeley.edu
+kylie.huang@berkeley.edu
+derrick_chng@berkeley.edu
+sarabethhuang@berkeley.edu
+rushilmohan@berkeley.edu
+cadenchiang@berkeley.edu
+aryanparekh@berkeley.edu

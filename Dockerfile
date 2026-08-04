@@ -10,7 +10,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY src ./src
-COPY booking-config.defaults.json rooms.json ./
+COPY booking-config.defaults.json rooms.json allowlist.txt ./
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 

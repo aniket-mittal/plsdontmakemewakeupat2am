@@ -405,6 +405,17 @@ const server = http.createServer(async (req, res) => {
       return json(res, 400, { errors: ['Enter your CalNet username and password.'] });
     }
 
+    // Membership check before anything is stored, so a stranger's password
+    // never touches disk and no account is created for them.
+    if (!U.isAllowed(body.emsUsername)) {
+      return json(res, 403, {
+        errors: [
+          "You're not on the list for this club. Ask the organiser to add your " +
+            'Berkeley email, then try again.',
+        ],
+      });
+    }
+
     const store = U.load();
     const existing = U.getUser(store, body.emsUsername);
     const r = U.upsertUser(store, {
@@ -457,6 +468,10 @@ const server = http.createServer(async (req, res) => {
       });
     }
     const body = await readBody(req);
+    // Same gate as /api/signin — otherwise this endpoint is a way around it.
+    if (!U.isAllowed(body.emsUsername)) {
+      return json(res, 403, { errors: [`${body.emsUsername} is not on the allowlist.`] });
+    }
     const store = U.load();
     const r = U.upsertUser(store, body);
     if (!r.ok) return json(res, 400, { errors: r.errors });

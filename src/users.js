@@ -29,6 +29,55 @@ export const USERS_PATH = path.join(DATA, 'users.json');
 
 const ALGO = 'aes-256-gcm';
 
+/* ---------- allowlist ---------- */
+
+// Kept beside the code so membership is reviewable in git, but read at call
+// time rather than import time so an edit takes effect without a restart.
+// Falls back to the repo copy when ROOMBOT_DATA points at a volume.
+const ALLOWLIST_PATHS = [path.join(DATA, 'allowlist.txt'), path.join(ROOT, 'allowlist.txt')];
+
+/**
+ * The CalNet username part of an address.
+ *
+ * Members type either "jane_doe" or "jane_doe@berkeley.edu" and existing
+ * accounts are stored inconsistently (aniket_mittal bare, aaron_agarwal with
+ * the domain), so both forms must collapse to the same key.
+ */
+export function calnetId(emsUsername) {
+  return String(emsUsername || '').trim().toLowerCase().split('@')[0];
+}
+
+/** Allowed CalNet ids, or null when no allowlist file exists (open sign-up). */
+export function loadAllowlist() {
+  for (const p of ALLOWLIST_PATHS) {
+    let raw;
+    try {
+      raw = fs.readFileSync(p, 'utf8');
+    } catch {
+      continue;
+    }
+    const ids = raw
+      .split('\n')
+      .map((l) => l.replace(/#.*$/, '').trim())
+      .filter(Boolean)
+      .map(calnetId);
+    return new Set(ids);
+  }
+  return null;
+}
+
+/**
+ * May this person sign in?
+ *
+ * An absent or empty allowlist means "no restriction" rather than "nobody" —
+ * a missing file must not lock the whole club out at midnight.
+ */
+export function isAllowed(emsUsername) {
+  const allow = loadAllowlist();
+  if (!allow || allow.size === 0) return true;
+  return allow.has(calnetId(emsUsername));
+}
+
 function masterKey() {
   const raw = process.env.ROOMBOT_MASTER_KEY;
   if (!raw) {
