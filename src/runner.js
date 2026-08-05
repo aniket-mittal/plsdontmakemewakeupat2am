@@ -80,7 +80,17 @@ export function runJob(job, { onLine = () => {}, fireAt = null } = {}) {
  * single cart per session, so two concurrent runs would fight over it and
  * likely lose both rooms.
  */
-export function startRunner({ onEvent = () => {}, maxConcurrent = 8 } = {}) {
+/**
+ * How many browsers may run at once.
+ *
+ * A signed-in EMS session measures ~510MB RSS, so this is a memory limit, not
+ * a speed dial: exceeding it gets the process OOM-killed at midnight, which
+ * loses every booking rather than slowing them down. Leaves headroom for the
+ * server itself on the configured VM.
+ */
+const MAX_CONCURRENT = Number(process.env.ROOMBOT_MAX_CONCURRENT) || 20;
+
+export function startRunner({ onEvent = () => {}, maxConcurrent = MAX_CONCURRENT } = {}) {
   // One in-flight job per EMS account. Different accounts run concurrently —
   // each has its own login, profile directory and cart, so 20 people can all
   // fire at midnight. The same account must serialize: its two daily bookings

@@ -37,8 +37,19 @@ primary_region = "sjc"
   min_machines_running = 1
 
 [[vm]]
-  # ~300MB per Chromium. 2GB comfortably holds a handful of concurrent
-  # sessions; go to 4GB if you are running 15-20 people at once.
-  memory = "2gb"
+  # Measured, not estimated: a signed-in EMS session costs ~510MB RSS, not the
+  # ~300MB originally guessed. Eight at once is ~4.5GB, so a 2GB box OOM-killed
+  # the run — at midnight, with no second chance.
+  #
+  # 16GB holds 20 concurrent sessions at ~64% utilisation, which covers a
+  # ~15-person club firing at once with headroom to grow. The real limit is
+  # ROOMBOT_MAX_CONCURRENT; keep the two in step (roughly 0.5GB per slot plus
+  # 0.5GB for the server).
+  #
+  # Fly caps shared VMs at ~2048MB per CPU, so 16GB REQUIRES 8 CPUs — asking
+  # for it on shared-cpu-2x is rejected outright ("memory size for config is
+  # too high"). The extra cores are not incidental either: 20 Chromiums on
+  # 2 shared cores would be CPU-starved at the one second that matters.
+  memory = "16gb"
   cpu_kind = "shared"
-  cpus = 2
+  cpus = 8
