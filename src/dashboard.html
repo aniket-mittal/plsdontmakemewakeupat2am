@@ -201,7 +201,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 
 let S = { signedIn:false, jobs:[], rooms:[] };
-let draft = { date:'', start:'14:00', end:'16:00', rooms:[] };
+let draft = { date:'', start:'14:00', end:'15:00', rooms:[] };
 
 /* ---------- helpers ---------- */
 
@@ -493,7 +493,7 @@ function openSheet(){
   const t = new Date();
   t.setDate(t.getDate() + 1);
   const target = new Date(t.getFullYear(), t.getMonth() + 1, t.getDate());
-  draft = { date: isoOf(target), start:'14:00', end:'16:00', rooms:[] };
+  draft = { date: isoOf(target), start:'14:00', end:'15:00', rooms:[] };
   renderSheet();
   $('#veil').classList.add('open');
   $('#sheet').classList.add('open');
@@ -504,9 +504,26 @@ function closeSheet(){
   $('#picker').classList.remove('open');
 }
 
+// Haas refuses any single reservation longer than this: a 90- or 120-minute
+// window comes back with every room reporting zero availability, which looks
+// identical to the building being full.
+const MAX_MIN = 60;
+const mins = (t) => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const addMin = (t, d) => { const v = mins(t)+d; return `${pad(Math.floor(v/60))}:${pad(v%60)}`; };
+
 function timeOptions(sel){
   let out = '';
   for (let m = 7*60; m <= 22*60; m += 30){
+    const v = `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+    out += `<option value="${v}"${v === sel ? ' selected' : ''}>${fmtTime(v)}</option>`;
+  }
+  return out;
+}
+
+/** End times are limited to the hour after `start`, so an invalid one cannot be chosen. */
+function endOptions(start, sel){
+  let out = '';
+  for (let m = mins(start) + 30; m <= Math.min(mins(start) + MAX_MIN, 22*60); m += 30){
     const v = `${pad(Math.floor(m/60))}:${pad(m%60)}`;
     out += `<option value="${v}"${v === sel ? ' selected' : ''}>${fmtTime(v)}</option>`;
   }
@@ -544,7 +561,7 @@ function renderSheet(){
       <label for="st">What time?</label>
       <div class="two">
         <select id="st" aria-label="From">${timeOptions(draft.start)}</select>
-        <select id="en" aria-label="To">${timeOptions(draft.end)}</select>
+        <select id="en" aria-label="To">${endOptions(draft.start, draft.end)}</select>
       </div>
     </div>
     <div class="field">
@@ -568,10 +585,10 @@ function renderSheet(){
   $('#d').onchange = e => { draft.date = e.target.value; renderSheet(); };
   $('#st').onchange = e => {
     draft.start = e.target.value;
-    // Keep the end after the start rather than erroring at them later.
-    if (draft.end <= draft.start){
-      const [h,m] = draft.start.split(':').map(Number);
-      draft.end = `${pad(Math.min(h+2, 22))}:${pad(m)}`;
+    // Snap the end to at most an hour out. This used to default to start+2h,
+    // which silently produced exactly the bookings Haas refuses.
+    if (draft.end <= draft.start || mins(draft.end) - mins(draft.start) > MAX_MIN){
+      draft.end = addMin(draft.start, MAX_MIN);
     }
     renderSheet();
   };

@@ -18,6 +18,22 @@ export const QUEUE_PATH = path.join(DATA, 'queue.json');
 /** EMS allows this many reservations per user per calendar day. */
 export const MAX_PER_DAY = 2;
 
+/**
+ * Longest single reservation Haas permits, in minutes.
+ *
+ * Verified against the live API on an otherwise empty date: a 60-minute window
+ * reported 12/12 rooms free, while 90- and 120-minute windows reported 0/12 —
+ * the request shape is refused, not the rooms.
+ */
+export const MAX_MINUTES = 60;
+
+/** Minutes between two "HH:MM" times. */
+export function minutesBetween(start, end) {
+  const [sh, sm] = String(start).split(':').map(Number);
+  const [eh, em] = String(end).split(':').map(Number);
+  return eh * 60 + em - (sh * 60 + sm);
+}
+
 export const STATUS = {
   QUEUED: 'queued',
   RUNNING: 'running',
@@ -97,6 +113,20 @@ export function addJob(q, input) {
   }
   if (input.start && input.end && input.start >= input.end) {
     errors.push('end time must be after start time');
+  }
+  // Haas caps a single study-room reservation at one hour. Anything longer
+  // comes back with EVERY room reporting zero availability, which reads
+  // exactly like "the whole building is booked" — five people lost their
+  // Sept 6 slots to this, told at 00:00 that they had lost a race they were
+  // never in. Reject it here, while they can still fix it.
+  if (input.start && input.end && input.start < input.end) {
+    if (minutesBetween(input.start, input.end) > MAX_MINUTES) {
+      errors.push(
+        `Haas only allows ${MAX_MINUTES}-minute bookings. Add two back-to-back ` +
+          `blocks instead (e.g. 2:00-3:00 and 3:00-4:00) — that works, and it is ` +
+          `how the longer reservations on the schedule were made.`
+      );
+    }
   }
 
   const rooms = (Array.isArray(input.rooms) ? input.rooms : String(input.rooms || '').split(','))
