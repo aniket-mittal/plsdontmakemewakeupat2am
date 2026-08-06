@@ -4,7 +4,7 @@ This bot was made for Venture Strategy Solutions at Berkeley to make the process
 
 ## Author
 
-Made by Aniket Mittal :_)
+Made by Aniket Mittal :)
 
 ### How it works
 
